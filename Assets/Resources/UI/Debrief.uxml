@@ -1,0 +1,52 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="theme.uss" />
+    <ui:Style src="screens.uss" />
+    <ui:VisualElement name="debrief" class="screen debrief">
+        <ui:VisualElement class="debrief__header">
+            <ui:VisualElement>
+                <ui:Label text="Разбор смены" class="h1" />
+                <ui:Label name="subtitle" text="" class="caption" />
+            </ui:VisualElement>
+            <ui:Label name="verdict" text="" class="debrief__verdict" />
+        </ui:VisualElement>
+        <ui:VisualElement class="debrief__body">
+            <ui:VisualElement class="debrief__left">
+                <ui:VisualElement name="stats" class="stats" />
+                <ui:VisualElement class="card mistakes">
+                    <ui:Label name="mistakes-title" text="Ошибки смены" class="h2" />
+                    <ui:Label text="Клик по строке — товар с подсвеченным признаком" class="caption" />
+                    <ui:ScrollView name="mistakes" style="flex-grow: 1; margin-top: 10px;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="debrief__right">
+                <ui:VisualElement class="card mentor">
+                    <ui:VisualElement name="mentor-portrait" class="mentor__portrait" />
+                    <ui:VisualElement class="mentor__text">
+                        <ui:Label text="Галина Петровна" class="caption bold accent-text" />
+                        <ui:Label name="mentor-text" text="" class="body" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="card" style="flex-grow: 1;">
+                    <ui:Label text="Профиль навыков" class="h2" />
+                    <ui:Label text="80–100 готов · 60–79 с наставником · ниже 60 нужна тренировка" class="caption" style="margin-bottom: 12px;" />
+                    <ui:VisualElement name="skills" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="debrief__footer">
+            <ui:Label name="csv" text="" class="caption debrief__csv" />
+            <ui:VisualElement style="flex-direction: row;">
+                <ui:Button name="btn-menu" text="В главное меню" class="btn" style="height: 60px; margin-right: 12px; min-width: 240px;" />
+                <ui:Button name="btn-retry" text="Переиграть смену" class="btn btn--accent" style="height: 60px; min-width: 280px;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="zoom" class="zoom hidden">
+            <ui:VisualElement class="card zoom__card">
+                <ui:Label name="zoom-title" text="" class="h2" />
+                <ui:VisualElement name="zoom-image" class="zoom__image" />
+                <ui:Label name="zoom-text" text="" class="body" />
+                <ui:Button name="zoom-close" text="Закрыть" class="btn btn--accent" style="align-self: flex-end; margin-top: 12px; min-width: 200px; height: 52px;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

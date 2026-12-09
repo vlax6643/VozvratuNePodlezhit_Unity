@@ -1,0 +1,139 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="theme.uss" />
+    <ui:Style src="shift.uss" />
+    <ui:VisualElement name="shift" class="shift">
+
+        <!-- ================= ЭКРАН СТОЙКИ ================= -->
+        <ui:VisualElement name="counter" class="screen-abs">
+            <ui:VisualElement name="counter-bg" class="screen-abs counter-bg" />
+
+            <!-- инструменты -->
+            <ui:VisualElement name="tools" class="tools" />
+
+            <!-- клиент -->
+            <ui:VisualElement name="client-zone" class="client-zone">
+                <ui:VisualElement name="patience" class="patience card">
+                    <ui:Label text="Терпение клиента" class="caption patience__title" />
+                    <ui:VisualElement class="bar patience__bar"><ui:VisualElement name="patience-fill" class="bar__fill" /></ui:VisualElement>
+                    <ui:Label name="patience-value" text="100%" class="patience__value bold" />
+                </ui:VisualElement>
+                <ui:VisualElement name="portrait" class="client-portrait" />
+                <ui:VisualElement name="fitting-sign" class="fitting-sign hidden">
+                    <ui:Label name="fitting-text" text="Клиент в примерочной" class="h2" />
+                    <ui:Label text="Терпение на паузе · примерочная вне камер" class="caption" />
+                </ui:VisualElement>
+                <ui:VisualElement name="empty-counter" class="empty-counter">
+                    <ui:Label name="empty-title" text="У стойки никого" class="h2" />
+                    <ui:Label name="empty-hint" text="Клиенты подойдут по расписанию" class="caption" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- облако реплики -->
+            <ui:VisualElement name="bubble" class="bubble card hidden">
+                <ui:Label name="bubble-speaker" text="" class="caption bold accent-text" />
+                <ui:Label name="bubble-text" text="" class="body bubble__text" />
+                <ui:VisualElement name="bubble-options" class="bubble__options" />
+                <ui:Label name="bubble-hint" text="клик — дальше" class="caption bubble__hint" />
+            </ui:VisualElement>
+
+            <!-- стойка с товаром -->
+            <ui:VisualElement name="desk" class="desk">
+                <ui:VisualElement name="desk-items" class="desk-items" />
+                <ui:VisualElement name="item-stage" class="item-stage">
+                    <ui:VisualElement name="item-image" class="item-image" />
+                    <ui:VisualElement name="item-overlays" class="item-overlays" picking-mode="Ignore" />
+                    <ui:VisualElement name="item-zones" class="item-zones" />
+                    <ui:Label name="item-caption" text="" class="dark-chip item-caption" />
+                    <ui:Label name="tool-mode" text="" class="tool-mode hidden" />
+                </ui:VisualElement>
+                <ui:VisualElement name="scales" class="scales card">
+                    <ui:Label text="Весы" class="caption bold" />
+                    <ui:Label name="scales-value" text="— г" class="scales__value" />
+                    <ui:Label name="scales-note" text="перетащите товар" class="caption scales__note" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- монитор справа -->
+            <ui:VisualElement name="cam-monitor-counter" class="cam-monitor cam-monitor--counter" />
+            <ui:VisualElement name="side" class="side card">
+                <ui:VisualElement class="side__tabs">
+                    <ui:Button name="side-tab-card" text="Карточка" class="side__tab side__tab--on" />
+                    <ui:Button name="side-tab-log" text="Журнал дела" class="side__tab" />
+                </ui:VisualElement>
+                <ui:ScrollView name="side-card" class="side__page" />
+                <ui:ScrollView name="side-log" class="side__page hidden" />
+            </ui:VisualElement>
+
+            <!-- панель решений -->
+            <ui:VisualElement name="decisions" class="decisions" />
+        </ui:VisualElement>
+
+        <!-- ================= ЭКРАН СКЛАДА ================= -->
+        <ui:VisualElement name="warehouse" class="screen-abs hidden">
+            <ui:VisualElement name="warehouse-bg" class="screen-abs warehouse-bg" />
+            <ui:VisualElement name="wh-list" class="wh-list card">
+                <ui:Label text="Список позиций" class="h2" />
+                <ui:Label name="wh-case" text="" class="caption" />
+                <ui:VisualElement name="wh-items" class="wh-items" />
+                <ui:Label name="wh-total" text="" class="caption wh-total" />
+            </ui:VisualElement>
+            <ui:VisualElement name="rack" class="rack" />
+            <ui:VisualElement name="cell" class="cell">
+                <ui:Label name="cell-number" text="—" class="cell__number" />
+                <ui:VisualElement name="cell-bags" class="cell__bags" />
+                <ui:Label name="cell-hint" text="" class="caption cell__hint" />
+            </ui:VisualElement>
+            <ui:VisualElement name="cam-monitor-warehouse" class="cam-monitor cam-monitor--warehouse" />
+            <ui:VisualElement class="scanner-bar card">
+                <ui:Label text="Сканер готов · Q — режим сканера, клик по пакету" class="body scanner-bar__ready" />
+                <ui:Label name="scanner-status" text="" class="body bold scanner-bar__status" />
+                <ui:Button name="btn-back" text="К стойке  (W)" class="btn btn--accent scanner-bar__back" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- ================= ВЕРХНЯЯ ПОЛОСА ================= -->
+        <ui:VisualElement name="topbar" class="topbar">
+            <ui:VisualElement name="case-tabs" class="case-tabs" />
+            <ui:VisualElement class="topbar__right">
+                <ui:VisualElement class="hud-chip"><ui:Label text="◷" class="hud-chip__icon" /><ui:Label name="hud-clock" text="10:00" class="hud-chip__value" /></ui:VisualElement>
+                <ui:VisualElement class="hud-chip hud-chip--wide">
+                    <ui:Label text="₽" class="hud-chip__icon" />
+                    <ui:VisualElement class="hud-chip__col">
+                        <ui:Label name="hud-money" text="0 ₽" class="hud-chip__value" />
+                        <ui:Label name="hud-money-goal" text="цель ≥ 0 ₽" class="hud-chip__goal" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="money-popups" class="money-popups" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-chip hud-chip--wide">
+                    <ui:Label text="★" class="hud-chip__icon" />
+                    <ui:VisualElement class="hud-chip__col">
+                        <ui:Label name="hud-rating" text="4,6" class="hud-chip__value" />
+                        <ui:Label name="hud-rating-goal" text="цель ≥ 4,3" class="hud-chip__goal" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-chip"><ui:Label text="☺" class="hud-chip__icon" /><ui:Label name="hud-queue" text="Очередь: 0" class="hud-chip__value" /></ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- уведомление -->
+        <ui:Label name="notice" text="" class="notice hidden" picking-mode="Ignore" />
+
+        <!-- ================= ОВЕРЛЕИ ================= -->
+        <ui:VisualElement name="overlay" class="overlay hidden">
+            <ui:VisualElement name="overlay-card" class="overlay__card card">
+                <ui:VisualElement class="overlay__head">
+                    <ui:Label name="overlay-title" text="" class="h2" />
+                    <ui:Button name="overlay-close" text="✕" class="btn btn--ghost overlay__close" />
+                </ui:VisualElement>
+                <ui:Label name="overlay-sub" text="" class="caption overlay__sub" />
+                <ui:TextField name="overlay-search" class="text-input overlay__search" />
+                <ui:ScrollView name="overlay-list" class="overlay__list" />
+                <ui:VisualElement name="overlay-actions" class="overlay__actions" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="fade" class="fade hidden">
+            <ui:Label name="fade-text" text="Смена окончена" class="h1 fade__text" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

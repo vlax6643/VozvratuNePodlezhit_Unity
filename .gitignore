@@ -18,3 +18,5 @@
 *.apk
 *.aab
 crashlytics-build.properties
+/AgentScripts/
+/Screenshots/

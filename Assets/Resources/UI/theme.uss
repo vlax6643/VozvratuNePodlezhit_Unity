@@ -1,0 +1,132 @@
+/* ===== «Возврату не подлежит» — тема (палитра из ТЗ 9.1) ===== */
+:root {
+    --bg: #FBF4EA;
+    --bg-2: #F4E8D7;
+    --card: #FFFBF5;
+    --border: #EAD9C3;
+    --accent: #EE7D2B;
+    --accent-dark: #B9551A;
+    --dark: #3B2A20;
+    --text: #2B211B;
+    --text-2: #6E5F53;
+    --ok: #3E8E5A;
+    --error: #C8452B;
+    --shadow: rgba(120, 80, 40, 0.10);
+
+    --radius-card: 16px;
+    --radius-btn: 14px;
+
+    --fs-h1: 32px;
+    --fs-h2: 24px;
+    --fs-body: 18px;
+    --fs-caption: 15px;
+
+    -unity-font-definition: resource("Fonts/Rubik-Regular");
+    font-size: 18px;
+    color: #2B211B;
+}
+
+.root {
+    flex-grow: 1;
+    background-color: var(--bg);
+}
+
+/* ---------- типографика ---------- */
+.h1 { font-size: var(--fs-h1); -unity-font-definition: resource("Fonts/Rubik-Bold"); color: var(--text); }
+.h2 { font-size: var(--fs-h2); -unity-font-definition: resource("Fonts/Rubik-Bold"); color: var(--text); }
+.body { font-size: var(--fs-body); color: var(--text); white-space: normal; }
+.caption { font-size: var(--fs-caption); color: var(--text-2); white-space: normal; }
+.bold { -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.accent-text { color: var(--accent-dark); }
+.ok-text { color: var(--ok); }
+.error-text { color: var(--error); }
+
+/* ---------- карточки ---------- */
+.card {
+    background-color: var(--card);
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: var(--radius-card);
+    padding: 16px;
+}
+
+/* мягкая тень: подложка-элемент за карточкой (box-shadow в USS нет) */
+.shadow {
+    position: absolute;
+    left: 0; right: 0; top: 6px; bottom: -6px;
+    border-radius: var(--radius-card);
+    background-color: var(--shadow);
+}
+
+.dark-chip {
+    background-color: var(--dark);
+    color: var(--card);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: var(--fs-caption);
+}
+
+/* ---------- кнопки ---------- */
+.btn {
+    background-color: var(--card);
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: var(--radius-btn);
+    padding: 10px 20px;
+    margin: 0;
+    font-size: var(--fs-body);
+    color: var(--text);
+    -unity-font-definition: resource("Fonts/Rubik-Bold");
+    transition-property: background-color, scale, border-color;
+    transition-duration: 0.12s;
+}
+.btn:hover { background-color: #FFF3E6; border-color: var(--accent); }
+.btn:active { scale: 0.97 0.97; }
+.btn:focus { border-color: var(--accent-dark); }
+.btn:disabled { opacity: 0.45; }
+
+.btn--accent { background-color: var(--accent); border-color: var(--accent-dark); color: var(--text); }
+.btn--accent:hover { background-color: #F39248; }
+
+.btn--ghost { background-color: rgba(0,0,0,0); border-color: rgba(0,0,0,0); }
+
+/* ---------- поле ввода ---------- */
+.text-input > .unity-base-field__input {
+    background-color: var(--card);
+    border-color: var(--border);
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: var(--fs-body);
+    color: var(--text);
+    min-height: 44px;
+}
+.text-input > .unity-label { display: none; }
+
+/* ---------- заглушка арта ---------- */
+.placeholder {
+    background-color: var(--bg-2);
+    border-width: 2px;
+    border-color: var(--border);
+    border-radius: 12px;
+    align-items: center;
+    justify-content: center;
+}
+.placeholder__label {
+    color: var(--text-2);
+    font-size: 14px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    padding: 6px;
+}
+
+.art {
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* ---------- шкалы ---------- */
+.bar { height: 14px; border-radius: 7px; background-color: var(--bg-2); overflow: hidden; }
+.bar__fill { height: 100%; border-radius: 7px; background-color: var(--accent); }
+.bar__fill--low { background-color: var(--error); }
+.bar__fill--ok { background-color: var(--ok); }
+
+.hidden { display: none; }

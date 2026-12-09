@@ -1,0 +1,65 @@
+/* ===== Главное меню, брифинг, разбор ===== */
+
+.screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: var(--bg); }
+
+/* --- Главное меню --- */
+.menu { align-items: center; justify-content: center; }
+.menu__card { width: 640px; padding: 48px; align-items: stretch; }
+.menu__logo { flex-direction: row; align-items: center; margin-bottom: 8px; }
+.menu__logo-mark { width: 56px; height: 56px; border-radius: 14px; background-color: var(--accent); margin-right: 16px; align-items: center; justify-content: center; }
+.menu__logo-mark Label { color: var(--card); font-size: 30px; -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.menu__title { font-size: 44px; }
+.menu__subtitle { margin-bottom: 32px; }
+.menu__field-label { margin-bottom: 6px; }
+.menu__name { margin: 0 0 24px 0; }
+.menu__start { height: 64px; font-size: 24px; margin-bottom: 12px; }
+.menu__exit { height: 52px; }
+.menu__footer { margin-top: 24px; -unity-text-align: middle-center; }
+
+/* --- Брифинг --- */
+.briefing { flex-direction: row; padding: 72px 120px; align-items: center; }
+.briefing__portrait-col { width: 620px; height: 780px; margin-right: 56px; }
+.briefing__portrait { flex-grow: 1; border-radius: 24px; }
+.briefing__name { margin-top: 12px; -unity-text-align: middle-center; }
+.briefing__main { flex-grow: 1; height: 780px; justify-content: space-between; }
+.briefing__bubble { padding: 32px 36px; min-height: 260px; }
+.briefing__bubble-text { font-size: 28px; white-space: normal; color: var(--text); }
+.briefing__progress { margin-top: 16px; }
+.briefing__nav { flex-direction: row; justify-content: flex-end; margin-top: 16px; }
+.briefing__goals { padding: 24px 28px; }
+.goal-row { flex-direction: row; align-items: center; margin-top: 12px; }
+.goal-row__icon { width: 40px; height: 40px; border-radius: 10px; background-color: var(--bg-2); margin-right: 14px; align-items: center; justify-content: center; }
+.goal-row__icon Label { font-size: 20px; color: var(--accent-dark); -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.briefing__tips { margin-top: 8px; }
+.tip { margin-top: 6px; }
+.briefing__open { height: 72px; font-size: 26px; }
+
+/* --- Разбор --- */
+.debrief { padding: 40px 64px; }
+.debrief__header { flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.debrief__verdict { padding: 10px 20px; border-radius: 14px; font-size: 22px; -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.debrief__verdict--ok { background-color: #DCEFE2; color: var(--ok); }
+.debrief__verdict--fail { background-color: #F7DCD4; color: var(--error); }
+.debrief__body { flex-direction: row; flex-grow: 1; }
+.debrief__left { flex-grow: 1; margin-right: 24px; }
+.debrief__right { width: 560px; }
+.stats { flex-direction: row; margin-bottom: 20px; }
+.stat { flex-grow: 1; margin-right: 16px; padding: 18px 20px; }
+.stat__value { font-size: 34px; -unity-font-definition: resource("Fonts/Rubik-Bold"); color: var(--accent-dark); }
+.mistakes { flex-grow: 1; }
+.mistake-row { flex-direction: row; align-items: center; padding: 12px 14px; border-radius: 12px; margin-bottom: 8px; background-color: var(--bg); border-width: 1px; border-color: var(--border); }
+.mistake-row:hover { border-color: var(--accent); }
+.mistake-row__icon { width: 32px; height: 32px; border-radius: 16px; background-color: var(--error); color: var(--card); -unity-text-align: middle-center; margin-right: 12px; -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.mistake-row__main { flex-grow: 1; flex-shrink: 1; }
+.mistake-row__price { font-size: 20px; color: var(--error); -unity-font-definition: resource("Fonts/Rubik-Bold"); margin-left: 12px; }
+.mentor { flex-direction: row; margin-bottom: 20px; padding: 16px; }
+.mentor__portrait { width: 120px; height: 120px; border-radius: 16px; margin-right: 16px; }
+.mentor__text { flex-grow: 1; flex-shrink: 1; }
+.skill { margin-bottom: 14px; }
+.skill__head { flex-direction: row; justify-content: space-between; margin-bottom: 6px; }
+.skill .bar { height: 16px; }
+.debrief__footer { flex-direction: row; justify-content: space-between; align-items: center; margin-top: 16px; }
+.debrief__csv { flex-shrink: 1; margin-right: 16px; }
+.zoom { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(59, 42, 32, 0.6); align-items: center; justify-content: center; }
+.zoom__card { width: 900px; padding: 24px; }
+.zoom__image { width: 700px; height: 500px; align-self: center; margin: 12px 0; }
