@@ -294,6 +294,7 @@ namespace Polka.UI
                     _sim.SetFlag(cs, cmd.Args[0]);
                     if (cmd.Args[0] == "opened_at_counter") Log(cs, $"Клиент вскрыл товар у стойки, в кадре · {_sim.ClockText}", "found");
                     if (cmd.Args[0] == "defect_claimed_at_counter") Log(cs, "Клиент заявил брак при вскрытии у стойки", "bad");
+                    if (cs == _sim.Active) RefreshCounter(); // пакет → вскрытый товар, подсветка заявленного брака
                     break;
             }
         }

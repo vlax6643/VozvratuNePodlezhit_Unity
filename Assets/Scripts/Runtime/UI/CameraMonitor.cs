@@ -18,16 +18,22 @@ namespace Polka.UI
 
             var view = Ui.El("cam__view");
             var floor = Ui.El("cam__floor");
-            floor.Add(Ui.Text("Стойка", "cam__zone-label"));
+            // компактный монитор: стойка и очередь в две колонки, иначе силуэты не помещаются по высоте
+            if (compact) floor.AddToClassList("cam__floor--split");
+            var colCounter = Ui.El("cam__col cam__col--counter");
+            colCounter.Add(Ui.Text("Стойка", "cam__zone-label"));
             var counterRow = Ui.El("cam__floor-row");
             foreach (var cs in sim.OpenCases.Where(c => !sim.InFitting(c)))
                 counterRow.Add(Silhouette(cs, compact));
             if (counterRow.childCount == 0) counterRow.Add(Ui.Text("—", "cam__zone-label"));
-            floor.Add(counterRow);
-            floor.Add(Ui.Text($"Очередь: {sim.Queue.Count}", "cam__zone-label"));
+            colCounter.Add(counterRow);
+            floor.Add(colCounter);
+            var colQueue = Ui.El("cam__col");
+            colQueue.Add(Ui.Text($"Очередь: {sim.Queue.Count}", "cam__zone-label"));
             var queueRow = Ui.El("cam__floor-row");
             foreach (var cs in sim.Queue) queueRow.Add(Silhouette(cs, compact));
-            floor.Add(queueRow);
+            colQueue.Add(queueRow);
+            floor.Add(colQueue);
             view.Add(floor);
 
             var fitting = Ui.El("cam__fitting");

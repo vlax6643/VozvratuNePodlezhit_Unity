@@ -136,6 +136,9 @@
 .cam__floor { flex-grow: 1; background-color: #5A463A; border-radius: 10px; margin-right: 8px; padding: 8px; }
 .cam__floor-row { flex-direction: row; align-items: flex-end; flex-wrap: wrap; flex-shrink: 0; margin-bottom: 4px; }
 .cam__zone-label { flex-shrink: 0; }
+.cam__floor--split { flex-direction: row; }
+.cam__col { flex-grow: 1; flex-basis: 0; flex-shrink: 0; }
+.cam__floor--split .cam__col--counter { border-right-width: 1px; border-color: #6E5A4B; margin-right: 8px; }
 .cam__fitting { width: 30%; background-color: #8C8580; border-radius: 10px; align-items: center; justify-content: center; }
 .cam__fitting-label { color: #EDE6DF; font-size: 13px; -unity-text-align: middle-center; -unity-font-definition: resource("Fonts/Rubik-Bold"); white-space: normal; }
 .cam__zone-label { color: #D8C8B8; font-size: 12px; margin-bottom: 4px; }
