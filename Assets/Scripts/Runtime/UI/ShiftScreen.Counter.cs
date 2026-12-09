@@ -539,16 +539,25 @@ namespace Polka.UI
             var cs = _sim.Active;
             if (cs != null && !_sim.InFitting(cs))
             {
+                bool NeedScan(CaseItem x) => x.Status != ItemStatus.InWarehouse && x.Status != ItemStatus.InFitting &&
+                                             (!x.Scanned || (x.WasInFitting && !x.RecheckedAfterFitting));
+                // сначала выделенный пакет, иначе любой другой пакет этого клиента, который ждёт скана
                 var ci = cs.Get(_selectedItem ?? cs.Items[0].ItemId);
-                bool needScan = ci.Status != ItemStatus.InWarehouse && ci.Status != ItemStatus.InFitting &&
-                                (!ci.Scanned || (ci.WasInFitting && !ci.RecheckedAfterFitting));
-                if (needScan)
+                if (ci == null || !NeedScan(ci)) ci = cs.Items.FirstOrDefault(NeedScan);
+                if (ci != null)
                 {
+                    _selectedItem = ci.ItemId;
                     if (_sim.ScanItemAtCounter(ci.ItemId))
                     {
                         Log(cs, $"Скан пакета: {_session.Db.Item(ci.ItemId).Name}", "found");
                         RefreshCounter();
                     }
+                    return;
+                }
+                // QR следующего клиента — только когда текущий отпущен; иначе сканер «перескакивает» на чужое дело
+                if (_sim.Queue.Count > 0)
+                {
+                    ShowNotice($"Сначала закончите с клиентом «{cs.Client.Name}» — решение 1–5");
                     return;
                 }
             }

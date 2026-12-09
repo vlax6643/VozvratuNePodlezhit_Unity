@@ -91,7 +91,12 @@ namespace Polka.UI
             _sim.PressureStarted += cs => { _audio.Play(AudioSignals.Sound.PatienceLow); Log(cs, "Клиент торопит (терпение < 50%)", "bad"); };
             _sim.FittingStarted += (cs, item) => Log(cs, $"Ушёл в примерочную: {_session.Db.Item(item).Name}" +
                                                          (cs.Get(item).OpenedOffCamera ? " — невскрытым, вскроет вне камер" : ""), cs.Get(item).OpenedOffCamera ? "bad" : null);
-            _sim.FittingEnded += (cs, item) => Log(cs, "Вернулся из примерочной");
+            _sim.FittingEnded += (cs, item) =>
+            {
+                Log(cs, "Вернулся из примерочной");
+                if (cs != _sim.Active)
+                    ShowNotice($"{cs.Client.Name} {(cs.Client.Gender == "m" ? "вернулся" : "вернулась")} из примерочной — вкладка вверху или Tab");
+            };
             _sim.DialogueRequested += OnDialogueRequested;
             _sim.MoneyPopup += ShowMoneyPopup;
             _sim.Notice += ShowNotice;
@@ -163,6 +168,9 @@ namespace Polka.UI
             {
                 kv.Value.style.width = Length.Percent(Mathf.Clamp01(kv.Key.PatienceFraction) * 100f);
                 kv.Value.style.backgroundColor = kv.Key.PatienceFraction < 0.5f ? new Color(0.784f, 0.27f, 0.17f) : new Color(0.243f, 0.557f, 0.353f);
+                // неактивный клиент, который ждёт вас (вернулся из примерочной и говорит) — вкладка мигает
+                bool waiting = kv.Key != _sim.Active && !_sim.InFitting(kv.Key) && _runners.TryGetValue(kv.Key, out var rr) && rr.IsRunning;
+                kv.Value.parent?.parent?.EnableInClassList("case-tab--attention", waiting);
             }
         }
 

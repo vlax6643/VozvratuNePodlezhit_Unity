@@ -21,6 +21,7 @@
     background-color: var(--card); border-width: 1px; border-color: var(--border); border-radius: 14px;
 }
 .case-tab--active { background-color: var(--accent); border-color: var(--accent-dark); }
+.case-tab--attention { border-color: var(--accent); border-width: 3px; background-color: #FFE3C8; }
 .case-tab__icon { width: 30px; height: 30px; border-radius: 8px; background-color: var(--bg-2); margin-right: 10px; -unity-text-align: middle-center; -unity-font-definition: resource("Fonts/Rubik-Bold"); color: var(--accent-dark); }
 .case-tab__text { flex-grow: 1; flex-shrink: 1; overflow: hidden; }
 .case-tab__title, .case-tab__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
