@@ -1,0 +1,123 @@
+[
+  {
+    "id": "I01", "name": "Термокружка 0,45 л", "category": "home", "article": "310452",
+    "price": 1290, "cardWeight": 380, "actualWeight": 380,
+    "returnable": true, "cell": 104,
+    "sprite": "Items/mug", "bagSprite": "Items/bag_grey",
+    "features": []
+  },
+  {
+    "id": "I02", "name": "Худи оверсайз, L", "category": "clothes", "article": "528814",
+    "price": 3490, "cardWeight": 620, "actualWeight": 620,
+    "returnable": true, "cell": 205,
+    "sprite": "Items/hoodie", "bagSprite": "Items/bag_grey",
+    "features": []
+  },
+  {
+    "id": "I03", "name": "Носки, 3 пары", "category": "clothes", "article": "528990",
+    "price": 590, "cardWeight": 150, "actualWeight": 150,
+    "returnable": true, "cell": 205,
+    "sprite": "Items/socks", "bagSprite": "Items/bag_beige",
+    "features": []
+  },
+  {
+    "id": "D01", "name": "Худи, M (заказ другого клиента)", "category": "clothes", "article": "528813",
+    "price": 3190, "cardWeight": 600, "actualWeight": 600,
+    "returnable": true, "cell": 205, "decoy": true,
+    "sprite": "Items/hoodie", "bagSprite": "Items/bag_grey",
+    "features": [ { "id": "decoy", "reveal": "decoy" } ]
+  },
+  {
+    "id": "D02", "name": "Чужой пакет", "category": "home", "article": "301177",
+    "price": 990, "cardWeight": 300, "actualWeight": 300,
+    "returnable": true, "cell": 104, "decoy": true,
+    "sprite": "Items/mug", "bagSprite": "Items/bag_beige",
+    "features": [ { "id": "decoy", "reveal": "decoy" } ]
+  },
+  {
+    "id": "D04", "name": "Чужой пакет (одежда)", "category": "clothes", "article": "520301",
+    "price": 1990, "cardWeight": 400, "actualWeight": 400,
+    "returnable": true, "cell": null, "decoy": true,
+    "sprite": "Items/tshirt", "bagSprite": "Items/bag_grey",
+    "features": [ { "id": "decoy", "reveal": "decoy" } ]
+  },
+  {
+    "id": "D05", "name": "Чужой пакет (дом)", "category": "home", "article": "300918",
+    "price": 790, "cardWeight": 250, "actualWeight": 250,
+    "returnable": true, "cell": null, "decoy": true,
+    "sprite": "Items/mug", "bagSprite": "Items/bag_beige",
+    "features": [ { "id": "decoy", "reveal": "decoy" } ]
+  },
+  {
+    "id": "I04", "name": "Куртка демисезонная, M", "category": "clothes", "article": "742931",
+    "price": 6990, "cardWeight": 1100, "actualWeight": 1100,
+    "returnable": true, "cell": 302,
+    "sprite": "Items/jacket", "bagSprite": "Items/bag_grey",
+    "features": [
+      { "id": "seam_split", "reveal": "loupe", "overlay": "Items/jacket_seam",
+        "zone": [70, 170, 150, 170], "label": "Разошедшийся шов на рукаве", "defect": true }
+    ]
+  },
+  {
+    "id": "I05", "name": "Тушь для ресниц", "category": "cosmetics", "article": "915006",
+    "price": 890, "cardWeight": 40, "actualWeight": 40,
+    "returnable": false, "nonReturnRules": ["4.1", "4.3"], "cell": null,
+    "sprite": "Items/mascara", "bagSprite": "Items/box_small",
+    "note": "Невозвратный товар: вскрытая косметика (4.1)",
+    "features": [
+      { "id": "seal_broken", "reveal": "visible", "overlay": "Items/mascara_seal",
+        "zone": [300, 120, 140, 110], "label": "Защитная плёнка вскрыта", "rules": ["4.1", "4.3"], "kind": "nonreturn" }
+    ]
+  },
+  {
+    "id": "I06", "name": "Футболка хлопковая", "category": "clothes", "article": "604412",
+    "price": 1490, "cardWeight": 210, "actualWeight": 210,
+    "returnable": true, "cell": null,
+    "sprite": "Items/tshirt", "bagSprite": "Items/bag_beige",
+    "features": [
+      { "id": "tag_cut", "reveal": "loupe", "overlay": "Items/tshirt_tagcut",
+        "zone": [290, 40, 120, 90], "label": "Бирка срезана, торчит нитка", "rules": ["3.2"], "kind": "violation" }
+    ]
+  },
+  {
+    "id": "I07", "name": "Беспроводные наушники «Звук+ Pro»", "category": "electronics", "article": "877314",
+    "price": 12990, "cardWeight": 180, "actualWeight": 180,
+    "cardSerial": "ZP-77314", "actualSerial": "ZP-77314",
+    "returnable": true, "cell": 106,
+    "sprite": "Items/headphones", "bagSprite": "Items/box_small",
+    "note": "Дорогой товар: вскрытие только под камерой (6.3)",
+    "features": []
+  },
+  {
+    "id": "D03", "name": "Коробка «Звук+ Lite» (чужой заказ)", "category": "electronics", "article": "877552",
+    "price": 4990, "cardWeight": 160, "actualWeight": 160,
+    "cardSerial": "ZL-10552", "actualSerial": "ZL-10552",
+    "returnable": true, "cell": 106, "decoy": true,
+    "sprite": "Items/headphones", "bagSprite": "Items/box_small",
+    "features": [ { "id": "decoy", "reveal": "decoy" } ]
+  },
+  {
+    "id": "I08", "name": "Платье миди", "category": "clothes", "article": "640208",
+    "price": 4290, "cardWeight": 350, "actualWeight": 350,
+    "returnable": true, "cell": null,
+    "sprite": "Items/dress", "bagSprite": "Items/bag_beige",
+    "note": "Получено 6 дней назад, бирки целы",
+    "features": []
+  },
+  {
+    "id": "I09", "name": "Смартфон «Полка Фон 8»", "category": "electronics", "article": "482915",
+    "price": 14990, "cardWeight": 195, "actualWeight": 132,
+    "cardSerial": "PF8-482915", "actualSerial": "PF8-000417",
+    "returnable": true, "cell": null,
+    "sprite": "Items/phone", "bagSprite": "Items/box_small",
+    "features": [
+      { "id": "weight_mismatch", "reveal": "scale", "label": "Вес 132 г вместо 195 г (−32%)",
+        "rules": ["6.1", "6.2", "3.4"], "kind": "swap" },
+      { "id": "serial_mismatch", "reveal": "compare", "label": "Серийник PF8-000417 ≠ PF8-482915 в карточке",
+        "rules": ["6.1", "6.2", "3.4"], "kind": "swap" },
+      { "id": "sticker_reglued", "reveal": "loupe", "overlay": "Items/phone_sticker",
+        "zone": [420, 120, 140, 90], "label": "Переклеенная наклейка с серийником",
+        "rules": ["6.1", "6.2", "3.4"], "kind": "swap" }
+    ]
+  }
+]

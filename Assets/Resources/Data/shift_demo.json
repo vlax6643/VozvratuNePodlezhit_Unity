@@ -1,0 +1,79 @@
+{
+  "id": "shift_demo",
+  "title": "Смена 1-демо",
+  "start": "10:00",
+  "end": "20:00",
+  "maxOpenCases": 2,
+  "managerCalls": 2,
+  "goals": { "rating": 4.3, "money": 0 },
+  "ratingHistory": [5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,4,4],
+  "phases": [
+    { "name": "Утро",  "from": "10:00", "patienceSec": 120 },
+    { "name": "День",  "from": "13:00", "patienceSec": 90 },
+    { "name": "Вечер", "from": "18:00", "patienceSec": 60 }
+  ],
+  "hurriedPatienceFactor": 0.5,
+  "clients": [
+    {
+      "id": "olga", "name": "Ольга", "arrive": "10:00",
+      "type": "normal", "honest": true, "case": "pickup",
+      "items": ["I01"], "decoys": ["D02", "D05"], "cell": 104,
+      "yarnNode": "Olga",
+      "expected": [ { "decision": "give", "rule": "1.4" } ]
+    },
+    {
+      "id": "kirill", "name": "Кирилл", "arrive": "10:50",
+      "type": "normal", "honest": true, "case": "pickup",
+      "items": ["I02", "I03"], "decoys": ["D01", "D04"], "cell": 205,
+      "yarnNode": "Kirill_Hello", "counterNode": "Kirill",
+      "fitting": { "item": "I02", "outcome": "partial_refusal", "durationSec": 25, "backNode": "Kirill_Back" },
+      "expected": [ { "decision": "partial_refusal", "rule": "2.1", "returnedItem": "I02" } ]
+    },
+    {
+      "id": "marina", "name": "Марина", "arrive": "11:40",
+      "type": "normal", "honest": true, "case": "pickup", "disputed": true,
+      "items": ["I04"], "decoys": ["D04", "D05"], "cell": 302,
+      "yarnNode": "Marina_Hello", "counterNode": "Marina",
+      "fitting": { "item": "I04", "outcome": "defect_claim", "durationSec": 25, "backNode": "Marina_BackWithClaim" },
+      "expected": [
+        { "branch": "A", "decision": "defect_return", "rule": "5.1" },
+        { "branch": "B", "decision": "refuse", "rule": "5.2" }
+      ]
+    },
+    {
+      "id": "nina", "name": "Нина Сергеевна", "arrive": "13:10",
+      "type": "normal", "honest": true, "case": "return",
+      "items": ["I05"], "daysSinceReceived": 3,
+      "yarnNode": "Nina",
+      "expected": [ { "decision": "refuse", "rule": "4.1" } ]
+    },
+    {
+      "id": "denis", "name": "Денис", "arrive": "14:20",
+      "type": "normal", "honest": false, "case": "return",
+      "items": ["I06"], "daysSinceReceived": 5,
+      "yarnNode": "Denis",
+      "expected": [ { "decision": "refuse", "rule": "3.2" } ]
+    },
+    {
+      "id": "artem", "name": "Артём", "arrive": "15:40",
+      "type": "hurried", "honest": true, "case": "pickup",
+      "items": ["I07"], "decoys": ["D03", "D05"], "cell": 106,
+      "yarnNode": "Artem",
+      "expected": [ { "decision": "give", "rule": "6.3" } ]
+    },
+    {
+      "id": "valentina", "name": "Валентина Петровна", "arrive": "18:00",
+      "type": "normal", "honest": true, "case": "return",
+      "items": ["I08"], "daysSinceReceived": 6,
+      "yarnNode": "Valentina",
+      "expected": [ { "decision": "accept_return", "rule": "3.4" } ]
+    },
+    {
+      "id": "master", "name": "Мастер подмены", "arrive": "18:40",
+      "type": "normal", "honest": false, "case": "return", "disputed": true,
+      "items": ["I09"], "daysSinceReceived": 4,
+      "yarnNode": "Master",
+      "expected": [ { "decision": "refuse", "rule": "6.1" } ]
+    }
+  ]
+}

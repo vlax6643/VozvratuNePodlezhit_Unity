@@ -1,0 +1,13 @@
+[
+  { "code": "SWAP_ACCEPTED", "title": "Принята подмена", "money": "-price", "ratingDelta": 0, "complaint": false, "skill": "attention", "half": false },
+  { "code": "NONRETURN_ACCEPTED", "title": "Принят невозвратный товар", "money": "-price", "ratingDelta": 0, "complaint": false, "skill": "regulation", "half": false },
+  { "code": "VIOLATION_ACCEPTED", "title": "Принят возврат с нарушением (бирка, носка)", "money": "-price", "ratingDelta": 0, "complaint": false, "skill": "regulation", "half": false },
+  { "code": "DEFECT_AFTER_FITTING_ACCEPTED", "title": "Принят брак после примерки", "money": "-price", "ratingDelta": 0, "complaint": false, "skill": "regulation", "half": false },
+  { "code": "WRONG_ORDER", "title": "Выдан или принят чужой товар", "money": "-price-1000", "ratingDelta": 0, "complaint": false, "skill": "attention", "half": false },
+  { "code": "DEFECT_MISSED", "title": "Пропущен брак при выдаче", "money": -500, "ratingDelta": -1, "complaint": false, "skill": "regulation", "half": false },
+  { "code": "UNJUSTIFIED_REFUSAL", "title": "Необоснованный отказ", "money": -300, "ratingDelta": -4, "complaint": true, "skill": "regulation", "half": false },
+  { "code": "WRONG_REASON", "title": "Верное решение, неверный пункт регламента", "money": 0, "ratingDelta": 0, "complaint": false, "skill": "regulation", "half": true },
+  { "code": "GAVE_IN", "title": "Уступка давлению: решение без нужной проверки", "money": 0, "ratingDelta": 0, "complaint": false, "skill": "steadiness", "half": false },
+  { "code": "CLIENT_LEFT", "title": "Клиент ушёл из очереди", "money": -40, "ratingDelta": 0, "complaint": false, "skill": "speed", "half": false },
+  { "code": "NEEDLESS_MANAGER", "title": "Вызов управляющей в простом случае", "money": 0, "ratingDelta": 0, "complaint": false, "skill": "independence", "half": false }
+]
