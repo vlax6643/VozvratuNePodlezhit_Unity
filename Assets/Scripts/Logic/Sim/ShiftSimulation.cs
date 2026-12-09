@@ -262,20 +262,48 @@ namespace Polka.Sim
             return true;
         }
 
-        /// <summary>T: «Вскройте, пожалуйста, здесь» — осмотр в кадре всех товаров на стойке.</summary>
-        public bool CameraInspect()
+        /// <summary>
+        /// Реплика «Вскройте, пожалуйста, здесь, у стойки» (выдача, 2.3/2.4/6.3): клиент вскрывает товары,
+        /// которые у него на стойке, — в кадре камеры. Сотрудник сам ничего не вскрывает и не проверяет.
+        /// </summary>
+        public bool AskOpenAtCounter()
         {
             if (!CanUseCounterTool(out var cs)) return false;
-            var onCounter = cs.Items.Where(i => i.Scanned && i.Status != ItemStatus.InFitting).ToList();
-            if (onCounter.Count == 0) { Notice?.Invoke("На стойке нет товара — сначала со склада"); return false; }
-            foreach (var ci in onCounter)
+            if (!cs.IsPickup) { Notice?.Invoke("Это возврат: товар уже у клиента, проверяете вы"); return false; }
+            var toOpen = cs.Items.Where(i => i.Scanned && i.Status != ItemStatus.InFitting && !i.OpenedAtCounter && !i.OpenedOffCamera).ToList();
+            if (toOpen.Count == 0)
             {
-                ci.InspectedAt = Clock;
-                if (ci.WasInFitting) ci.RecheckedAfterFitting = true;
+                Notice?.Invoke(cs.Items.Any(i => !i.Scanned) ? "Сначала принесите пакеты со склада" : "Клиент уже вскрыл товар");
+                return false;
             }
-            cs.Flags.Add("inspected_before_fitting");
+            foreach (var ci in toOpen) ci.OpenedAt = Clock;
+            cs.Flags.Add("opened_at_counter");
+            Spend(ActionCost.Reply);
+            Notice?.Invoke($"Клиент вскрыл товар у стойки, в кадре · {ClockText}");
+            RequestNode(cs, cs.Client.YarnNodeBase() + "_Open");
+            return true;
+        }
+
+        public bool CanAskOpenAtCounter(CaseState cs) =>
+            cs != null && cs.IsPickup && !InFitting(cs) &&
+            cs.Items.Any(i => i.Scanned && i.Status != ItemStatus.InFitting && !i.OpenedAtCounter && !i.OpenedOffCamera);
+
+        /// <summary>
+        /// T: камера при приёме возврата — фиксирует состояние принесённого товара.
+        /// При выдаче не нужна: камеры видят весь пункт, кроме примерочной.
+        /// </summary>
+        public bool CameraRecord()
+        {
+            if (!CanUseCounterTool(out var cs)) return false;
+            if (cs.IsPickup)
+            {
+                Notice?.Invoke("При выдаче камера не нужна: камеры и так видят весь пункт, кроме примерочной");
+                return false;
+            }
+            if (cs.CameraRecorded) { Notice?.Invoke("Состояние товара уже зафиксировано"); return false; }
+            cs.CameraRecorded = true;
             Spend(ActionCost.Camera);
-            Notice?.Invoke($"Осмотр в кадре, {ClockText}");
+            Notice?.Invoke($"Камера: состояние принесённого товара зафиксировано · {ClockText}");
             return true;
         }
 
@@ -283,7 +311,7 @@ namespace Polka.Sim
         {
             if (!CanUseCounterTool(out _)) { _loupeOn = false; return; }
             _loupeOn = !_loupeOn;
-            if (_loupeOn) Spend(ActionCost.Loupe);
+            if (_loupeOn) { Active.LoupeUsed = true; Spend(ActionCost.Loupe); }
             else StateChanged?.Invoke();
         }
 
@@ -307,6 +335,7 @@ namespace Polka.Sim
         {
             if (!CanUseCounterTool(out var cs)) return -1;
             var item = Db.Item(itemId);
+            cs.Weighed = true;
             Spend(ActionCost.Scale);
             foreach (var f in item.Features.Where(f => f.Reveal == RevealKind.Scale))
                 if (item.WeightMismatch) cs.FoundFeatures.Add(CaseState.Key(itemId, f.Id));
@@ -327,6 +356,7 @@ namespace Polka.Sim
             if (field == "serial")
             {
                 if (string.IsNullOrEmpty(item.CardSerial)) { Notice?.Invoke("У товара нет серийного номера"); return null; }
+                cs.SerialCompared = true;
                 match = !item.SerialMismatch;
                 if (!match)
                     foreach (var f in item.Features.Where(f => f.Reveal == RevealKind.Compare))
@@ -384,7 +414,11 @@ namespace Polka.Sim
             var ci = cs.Get(f.Item);
             ci.WasInFitting = true;
             ci.Status = ItemStatus.InFitting;
-            if (!ci.InspectedAt.HasValue) ci.FittedUninspected = true;
+            if (!ci.OpenedAtCounter)
+            {
+                ci.OpenedOffCamera = true; // вскроет в примерочной, вне камер
+                if (Db.Item(f.Item).Features.Any(x => x.Defect)) cs.DefectMissed = true; // 2.4 не предложено
+            }
             _fittingLeft[cs] = f.DurationSec;
             FittingStarted?.Invoke(cs, f.Item);
             StateChanged?.Invoke();
@@ -396,7 +430,7 @@ namespace Polka.Sim
             var f = cs.Client.Fitting;
             var ci = cs.Get(f.Item);
             ci.Status = ItemStatus.ReturnedFromFitting;
-            if (f.Outcome == "defect_claim" && ci.FittedUninspected)
+            if (f.Outcome == "defect_claim" && ci.OpenedOffCamera)
             {
                 cs.ClaimedDefectAfterFitting = true;
                 var defect = Db.Item(f.Item).Features.FirstOrDefault(x => x.Defect);
@@ -410,9 +444,18 @@ namespace Polka.Sim
         {
             if (cs == null) return;
             cs.Flags.Add(flag);
-            if (flag == "inspected_before_fitting")
-                foreach (var ci in cs.Items.Where(i => i.Scanned && !i.WasInFitting))
-                    ci.InspectedAt ??= Clock;
+            if (flag == "opened_at_counter")
+                foreach (var ci in cs.Items.Where(i => i.Scanned && i.Status != ItemStatus.InFitting && !i.OpenedOffCamera))
+                    ci.OpenedAt ??= Clock;
+            if (flag == "defect_claimed_at_counter")
+            {
+                cs.DefectClaimedAtCounter = true;
+                foreach (var ci in cs.Items)
+                {
+                    var defect = Db.Item(ci.ItemId).Features.FirstOrDefault(x => x.Defect);
+                    if (defect != null) cs.FoundFeatures.Add(CaseState.Key(ci.ItemId, defect.Id)); // клиент сам показал брак
+                }
+            }
             StateChanged?.Invoke();
         }
 
@@ -433,6 +476,8 @@ namespace Polka.Sim
                     if (!pickup) return "Это возврат, а не выдача";
                     if (!cs.AllScanned) return "Не все позиции отсканированы на складе (1.4)";
                     if (d == Decision.PartialRefusal && !cs.AnyFittingHappened) return "Частичный отказ — только после примерки";
+                    if (d == Decision.PartialRefusal && cs.Items.Any(i => i.WasInFitting && !i.RecheckedAfterFitting))
+                        return "Сначала отсканируйте пакет вернувшейся позиции и осмотрите у стойки (Q, 2.5)";
                     break;
                 case Decision.AcceptReturn:
                     if (pickup) return "Это выдача, а не возврат";

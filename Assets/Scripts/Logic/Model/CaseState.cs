@@ -3,28 +3,37 @@ using System.Linq;
 
 namespace Polka.Model
 {
-    /// <summary>Позиция в деле.</summary>
+    /// <summary>
+    /// Позиция в деле. При выдаче товар осматривает клиент, а не сотрудник (регламент 2.3):
+    /// статус «вскрыт у стойки / вне камер» ставится автоматически по тому, где клиент вскрыл товар.
+    /// </summary>
     public sealed class CaseItem
     {
         public string ItemId;
         public ItemStatus Status;
-        /// <summary>Игровая минута осмотра в кадре; null — не осмотрен.</summary>
-        public float? InspectedAt;
-        /// <summary>Ушёл в примерочную без осмотра в кадре — брак по 5.1 оформить нельзя до конца дела.</summary>
-        public bool FittedUninspected;
+        /// <summary>Игровая минута, когда клиент вскрыл товар у стойки (в кадре); null — не вскрыт у стойки.</summary>
+        public float? OpenedAt;
+        /// <summary>Клиент унёс товар в примерочную невскрытым и вскрыл там — брак по нему на пункте не оформляется (5.2).</summary>
+        public bool OpenedOffCamera;
         public bool WasInFitting;
-        /// <summary>Повторный скан/осмотр после примерки (для частичного отказа по 2.1).</summary>
+        /// <summary>После примерки пакет позиции отсканирован и товар осмотрен повторно у стойки (2.5).</summary>
         public bool RecheckedAfterFitting;
         /// <summary>Пакет отсканирован (со склада или пакет возврата у стойки).</summary>
         public bool Scanned;
 
-        public string StatusText(System.Func<float, string> fmt) =>
-            FittedUninspected ? "был в примерочной · без осмотра в кадре"
-            : WasInFitting ? (InspectedAt.HasValue ? $"осмотрен в кадре {fmt(InspectedAt.Value)} · был в примерочной" : "был в примерочной")
-            : InspectedAt.HasValue ? $"осмотрен в кадре {fmt(InspectedAt.Value)}"
-            : Status == ItemStatus.InWarehouse ? "на складе"
-            : Scanned ? "выдан на проверку · не осмотрен"
-            : "не осмотрен";
+        public bool OpenedAtCounter => OpenedAt.HasValue;
+
+        /// <summary>Статус для выдачи (А.3) и возврата: всегда текстом, не только цветом.</summary>
+        public string StatusText(System.Func<float, string> fmt, bool pickup)
+        {
+            if (!pickup) return Scanned ? "пакет возврата отсканирован" : "принесён клиентом · пакет не отсканирован";
+            if (Status == ItemStatus.InWarehouse) return "на складе";
+            if (Status == ItemStatus.InFitting) return OpenedOffCamera ? "в примерочной · невскрытым" : "в примерочной";
+            if (OpenedOffCamera) return "вскрыт вне камер" + (RecheckedAfterFitting ? " · повторный скан ✓" : "");
+            if (WasInFitting) return "был в примерочной" + (RecheckedAfterFitting ? " · повторный скан ✓" : " · нужен повторный скан (2.5)");
+            if (OpenedAt.HasValue) return $"вскрыт у стойки {fmt(OpenedAt.Value)}";
+            return Scanned ? "выдан на проверку · не вскрыт" : "не вскрыт";
+        }
     }
 
     /// <summary>
@@ -51,9 +60,20 @@ namespace Polka.Model
         public bool UsedManager;
         public bool Explained;
         public bool Left;               // ушёл из очереди
-        public bool ClaimedDefectAfterFitting; // вернулся из примерочной с претензией на брак
+        /// <summary>Клиент вскрыл товар у стойки и сразу заявил брак (флаг Yarn defect_claimed_at_counter).</summary>
+        public bool DefectClaimedAtCounter;
+        /// <summary>Вернулся из примерочной с претензией на брак.</summary>
+        public bool ClaimedDefectAfterFitting;
+        /// <summary>Событие DEFECT_MISSED: товар с браком ушёл в примерочную невскрытым (игрок не предложил вскрыть у стойки, 2.4).</summary>
+        public bool DefectMissed;
         public int CorrectBagScans;     // для навыка «Внимание»
         public int WrongBagScans;
+
+        // Проверки при возврате (для GAVE_IN, таблица А.5)
+        public bool CameraRecorded;     // T: состояние принесённого товара зафиксировано
+        public bool LoupeUsed;
+        public bool Weighed;
+        public bool SerialCompared;
 
         public CaseItem Get(string itemId) => Items.First(i => i.ItemId == itemId);
 
@@ -64,6 +84,8 @@ namespace Polka.Model
         public bool AllScanned => Items.All(i => i.Scanned);
 
         public bool AnyFittingHappened => Items.Any(i => i.WasInFitting);
+
+        public bool IsPickup => Client.Kind == CaseKind.Pickup;
 
         public float PatienceFraction => PatienceTotal <= 0 ? 1f : 1f - WaitedSec / PatienceTotal;
 

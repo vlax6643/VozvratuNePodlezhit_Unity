@@ -226,7 +226,7 @@ namespace Polka.UI
                 row.EnableInClassList("desk-item--active", ci.ItemId == _selectedItem);
                 var col = Ui.El();
                 col.Add(Ui.Text(item.Name, "caption bold"));
-                col.Add(Ui.Text(StatusIcon(ci) + " " + ci.StatusText(TimeUtil.Format), "desk-item__status"));
+                col.Add(Ui.Text(StatusIcon(ci) + " " + ci.StatusText(TimeUtil.Format, cs.IsPickup), "desk-item__status"));
                 row.Add(col);
                 var id = ci.ItemId;
                 row.RegisterCallback<ClickEvent>(_ => { _selectedItem = id; RefreshDesk(); RefreshSide(); });
@@ -244,8 +244,19 @@ namespace Polka.UI
                 return;
             }
 
+            // При выдаче сотрудник товар не вскрывает (2.3): пока клиент не вскрыл, на стойке лежит пакет.
+            bool sealedBag = cs.IsPickup && !sel.OpenedAtCounter && !sel.OpenedOffCamera;
+            if (sealedBag)
+            {
+                string bag = it.BagSprite ?? "Items/bag_grey";
+                Art.Apply(_itemImage, bag, $"Пакет «{it.Name}» не вскрыт\nвскрывает клиент — у стойки, в кадре");
+                _itemCaption.text = $"{it.Name} · {sel.StatusText(TimeUtil.Format, true)}";
+                _scalesValue.text = "— г";
+                _scalesNote.text = "при выдаче не нужны";
+                return;
+            }
             Art.Apply(_itemImage, it.Sprite, $"{it.Name}\n{it.Sprite}.png");
-            _itemCaption.text = $"{it.Name} · {(sel.InspectedAt.HasValue ? "осмотрен в кадре " + TimeUtil.Format(sel.InspectedAt.Value) : "не осмотрен")}";
+            _itemCaption.text = $"{it.Name} · {sel.StatusText(TimeUtil.Format, cs.IsPickup)}";
 
             foreach (var f in it.Features)
             {
@@ -296,7 +307,7 @@ namespace Polka.UI
         }
 
         private static string StatusIcon(CaseItem ci) =>
-            ci.FittedUninspected ? "⚠" : ci.InspectedAt.HasValue ? "◉" : ci.Status == ItemStatus.InWarehouse ? "▦" : ci.Status == ItemStatus.InFitting ? "⌂" : "○";
+            ci.Status == ItemStatus.InWarehouse ? "▦" : ci.Status == ItemStatus.InFitting ? "⌂" : ci.OpenedOffCamera ? "⚠" : ci.OpenedAtCounter ? "◉" : "○";
 
         private void RefreshSide()
         {
@@ -341,9 +352,9 @@ namespace Polka.UI
             var ret = CardRow("Возвратность", it.Returnable ? "возвратный" : "возврату не подлежит", null);
             ret.Q<Label>(className: "card-row__value").AddToClassList(it.Returnable ? "verdict-ok" : "verdict-bad");
             if (cs.Client.Kind == CaseKind.Return) CardRow("Получен", $"{cs.Client.DaysSinceReceived} дн. назад (срок 14)", null);
-            if (it.IsExpensive) CardRow("Дорогой товар", "вскрытие только под камерой (6.3)", null).Q<Label>(className: "card-row__value").AddToClassList("verdict-bad");
+            if (it.IsExpensive) CardRow("Дорогой товар", "клиент вскрывает у стойки (6.3)", null).Q<Label>(className: "card-row__value").AddToClassList("verdict-bad");
             if (!string.IsNullOrEmpty(it.Note) && cs.Client.Kind == CaseKind.Return && !it.Returnable) _sideCard.Add(Ui.Text(it.Note, "caption"));
-            CardRow("Статус", ci.StatusText(TimeUtil.Format), null);
+            CardRow("Статус", ci.StatusText(TimeUtil.Format, cs.IsPickup), null);
 
             // найденные признаки
             var found = cs.FoundFeatures.Where(k => k.StartsWith(it.Id + "/")).ToList();
@@ -409,7 +420,7 @@ namespace Polka.UI
             if (_sim == null) return;
             var cs = _sim.Active;
             _bubbleOptions.Clear();
-            YarnRunnerView(cs, out var speaker, out var text, out var options, out bool canExplain);
+            YarnRunnerView(cs, out var speaker, out var text, out var options, out bool canAskOpen);
             bool show = text != null || options != null;
             Ui.Show(_bubble, show);
             if (!show) return;
@@ -422,14 +433,16 @@ namespace Polka.UI
                     int idx = i;
                     _bubbleOptions.Add(Ui.Btn($"{i + 1}) {options[i]}", "btn bubble__option", () => ChooseOption(idx)));
                 }
-            if (canExplain && options == null)
-                _bubbleOptions.Add(Ui.Btn("Объяснить правило (1 мин)", "btn bubble__option", ExplainNow));
-            _bubbleHint.text = options != null ? "выберите ответ" : _farewellCase != null && cs != _farewellCase ? "" : "клик / пробел — дальше";
+            if (canAskOpen && options == null)
+                _bubbleOptions.Add(Ui.Btn("«Вскройте, пожалуйста, здесь, у стойки» (1 мин)", "btn bubble__option", AskOpen));
+            _bubbleHint.text = options != null ? "выберите ответ"
+                : canAskOpen ? "по желанию; дорогой товар — обязательно (6.3)"
+                : _farewellCase != null && cs != _farewellCase ? "" : "клик / пробел — дальше";
         }
 
-        private void YarnRunnerView(CaseState cs, out string speaker, out string text, out List<string> options, out bool canExplain)
+        private void YarnRunnerView(CaseState cs, out string speaker, out string text, out List<string> options, out bool canAskOpen)
         {
-            speaker = null; text = null; options = null; canExplain = false;
+            speaker = null; text = null; options = null; canAskOpen = false;
             if (cs != null && _runners.TryGetValue(cs, out var r) && r.IsRunning)
             {
                 if (r.CurrentLine != null) { speaker = r.CurrentLine.Speaker; text = r.CurrentLine.Text; }
@@ -443,21 +456,21 @@ namespace Polka.UI
             }
             if (cs != null && !_sim.InFitting(cs))
             {
-                // последняя реплика клиента «висит», пока нет новой
-                canExplain = !cs.Explained && _session.Yarn.Has(cs.Client.YarnNodeBase() + "_Explain");
-                if (canExplain) { speaker = cs.Client.Name; text = "…"; }
+                // выдача: товар у клиента на стойке, ещё не вскрыт — можно попросить вскрыть в кадре (2.3, 6.3)
+                canAskOpen = _sim.CanAskOpenAtCounter(cs);
+                if (canAskOpen) { speaker = "Вы"; text = "Пакет у клиента. Вскрывает он сам — лучше у стойки, в кадре."; }
             }
         }
 
-        private void ExplainNow()
+        private void AskOpen()
         {
             var cs = _sim.Active;
             if (cs == null) return;
-            _sim.MarkExplained(cs);
-            Log(cs, "Объяснено правило клиенту");
-            var r = GetRunner(cs);
-            r.Start(cs.Client.YarnNodeBase() + "_Explain");
-            AfterRunnerStep(cs, r);
+            if (_sim.AskOpenAtCounter())
+            {
+                Log(cs, $"«Вскройте, пожалуйста, здесь» — клиент вскрыл у стойки, {_sim.ClockText}", "found");
+                RefreshCounter();
+            }
         }
 
         // ---------------- инструменты ----------------
@@ -542,15 +555,9 @@ namespace Polka.UI
         {
             var cs = _sim.Active;
             if (cs == null) { ShowNotice("Нет открытого дела"); return; }
-            if (_sim.CameraInspect())
+            if (_sim.CameraRecord())
             {
-                Log(cs, $"«Вскройте, пожалуйста, здесь» — осмотр в кадре, {_sim.ClockText}", "found");
-                // в развилке «сразу примерю?» камера равна ответу «давайте вскроем здесь»
-                if (_runners.TryGetValue(cs, out var r) && r.CurrentOptions != null)
-                {
-                    int idx = r.CurrentOptions.Options.FindIndex(o => o.Body.OfType<Dialogue.YarnCommand>().Any(c => c.Name == "flag"));
-                    if (idx >= 0) { r.Choose(idx); AfterRunnerStep(cs, r); }
-                }
+                Log(cs, $"Камера: состояние принесённого товара зафиксировано, {_sim.ClockText}", "found");
                 RefreshCounter();
             }
         }

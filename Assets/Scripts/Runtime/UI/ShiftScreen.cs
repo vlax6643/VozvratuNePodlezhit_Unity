@@ -84,7 +84,7 @@ namespace Polka.UI
             };
             _sim.PressureStarted += cs => { _audio.Play(AudioSignals.Sound.PatienceLow); Log(cs, "Клиент торопит (терпение < 50%)", "bad"); };
             _sim.FittingStarted += (cs, item) => Log(cs, $"Ушёл в примерочную: {_session.Db.Item(item).Name}" +
-                                                         (cs.Get(item).FittedUninspected ? " — без осмотра в кадре" : ""), cs.Get(item).FittedUninspected ? "bad" : null);
+                                                         (cs.Get(item).OpenedOffCamera ? " — невскрытым, вскроет вне камер" : ""), cs.Get(item).OpenedOffCamera ? "bad" : null);
             _sim.FittingEnded += (cs, item) => Log(cs, "Вернулся из примерочной");
             _sim.DialogueRequested += OnDialogueRequested;
             _sim.MoneyPopup += ShowMoneyPopup;
@@ -292,7 +292,8 @@ namespace Polka.UI
                 case "flag":
                     if (onlyEmotion || cmd.Args.Length == 0) break;
                     _sim.SetFlag(cs, cmd.Args[0]);
-                    if (cmd.Args[0] == "inspected_before_fitting") Log(cs, $"Вскрыли при камере, {_sim.ClockText}", "found");
+                    if (cmd.Args[0] == "opened_at_counter") Log(cs, $"Клиент вскрыл товар у стойки, в кадре · {_sim.ClockText}", "found");
+                    if (cmd.Args[0] == "defect_claimed_at_counter") Log(cs, "Клиент заявил брак при вскрытии у стойки", "bad");
                     break;
             }
         }

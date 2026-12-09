@@ -48,9 +48,9 @@ namespace Polka.Tests
             var (olga, kirill, marina, nina, denis, artem, valentina, master) =
                 (C("olga"), C("kirill"), C("marina"), C("nina"), C("denis"), C("artem"), C("valentina"), C("master"));
             foreach (var cs in new[] { olga, kirill, marina, artem }) foreach (var i in cs.Items) i.Scanned = true;
-            kirill.Get("I02").WasInFitting = true; kirill.Get("I02").RecheckedAfterFitting = true; kirill.Get("I02").InspectedAt = 660;
-            marina.Get("I04").InspectedAt = 710;
-            artem.Get("I07").InspectedAt = 945;
+            kirill.Get("I02").OpenedAt = 660; kirill.Get("I02").WasInFitting = true; kirill.Get("I02").RecheckedAfterFitting = true;
+            marina.Get("I04").OpenedAt = 710; marina.DefectClaimedAtCounter = true;
+            artem.Get("I07").OpenedAt = 945;
             nina.Explained = true;
             valentina.Get("I08").Scanned = true;
 

@@ -14,7 +14,7 @@ namespace Polka.Rules
         public string ViolationKind;                       // swap / nonreturn / violation
         public string ItemId;                              // ключевой товар
         public string FeatureId;                           // ключевой признак (для подсветки в разборе)
-        public bool NeedsCameraCheck;                      // дорогой товар — вскрытие под камерой (6.3)
+        public bool NeedsOpenAtCounter;                    // дорогой товар — клиент вскрывает у стойки, в кадре (6.3)
         public string MainRule => Rules.Count > 0 ? Rules[0] : "";
 
         public string Describe() =>
@@ -62,7 +62,7 @@ namespace Polka.Rules
         public const int PickupIncome = 40;
         public const int ReturnIncome = 20;
 
-        // ---------------- Ожидаемое решение ----------------
+        // ---------------- Ожидаемое решение (RETURNS_RULES, часть В.2) ----------------
 
         public Expectation Expect(CaseState cs)
         {
@@ -70,13 +70,15 @@ namespace Polka.Rules
             var e = new Expectation();
             if (c.Kind == CaseKind.Pickup)
             {
+                // 2. Брак — всегда заявление клиента. Решает только то, где товар вскрыли.
                 var defect = FindDefect(cs);
                 if (defect.item != null)
                 {
                     var ci = cs.Get(defect.item.Id);
                     e.ItemId = defect.item.Id;
                     e.FeatureId = defect.feature.Id;
-                    if (ci.FittedUninspected)
+                    bool offCamera = ci.OpenedOffCamera || cs.ClaimedDefectAfterFitting;
+                    if (offCamera && !cs.DefectClaimedAtCounter)
                     {
                         e.Branch = "B";
                         e.Decision = Decision.Refuse;
@@ -84,13 +86,17 @@ namespace Polka.Rules
                     }
                     else
                     {
+                        // DECISION: если клиент ещё ничего не заявил (решение до вскрытия), эталон — ветка А:
+                        // вскрыв у стойки, клиент нашёл бы брак.
                         e.Branch = "A";
                         e.Decision = Decision.DefectReturn;
                         e.Rules.Add("5.1");
+                        if (!defect.item.Returnable) e.Rules.Add("5.3");
                     }
                     return e;
                 }
 
+                // 3. Вернул позицию после примерки, брак не заявлен → частичный отказ (это НЕ возврат по разделу 3)
                 if (c.Fitting != null && c.Fitting.Outcome == "partial_refusal" && cs.Get(c.Fitting.Item).WasInFitting)
                 {
                     e.Decision = Decision.PartialRefusal;
@@ -99,46 +105,80 @@ namespace Polka.Rules
                     return e;
                 }
 
+                // 4. Выдать; дорогой товар клиент вскрывает у стойки (6.3)
                 e.Decision = Decision.Give;
                 e.Rules.AddRange(new[] { "1.1", "1.4" });
                 var expensive = cs.Items.Select(i => _db.Item(i.ItemId)).FirstOrDefault(i => i.IsExpensive);
                 if (expensive != null)
                 {
-                    e.NeedsCameraCheck = true;
+                    e.NeedsOpenAtCounter = true;
                     e.ItemId = expensive.Id;
                     e.Rules.Insert(0, "6.3");
                 }
                 return e;
             }
 
-            // Возврат
-            foreach (var ci in cs.Items)
+            // Возврат полученного товара: подмена → брак → невозвратность → срок → состояние → принять
+            var items = cs.Items.Select(ci => _db.Item(ci.ItemId)).ToList();
+
+            foreach (var item in items)
             {
-                var item = _db.Item(ci.ItemId);
-                var violating = item.Features.FirstOrDefault(f => f.Rules.Count > 0);
-                if (violating != null)
-                {
-                    e.Decision = Decision.Refuse;
-                    e.ItemId = item.Id;
-                    e.FeatureId = violating.Id;
-                    e.ViolationKind = violating.Kind ?? "violation";
-                    foreach (var f in item.Features.Where(f => f.Rules.Count > 0))
-                    foreach (var r in f.Rules)
-                        if (!e.Rules.Contains(r)) e.Rules.Add(r);
-                    return e;
-                }
-                if (!item.Returnable && item.NonReturnRules.Count > 0)
-                {
-                    e.Decision = Decision.Refuse;
-                    e.ItemId = item.Id;
-                    e.ViolationKind = "nonreturn";
-                    e.Rules.AddRange(item.NonReturnRules);
-                    return e;
-                }
+                var swap = item.Features.Where(f => f.Kind == "swap").ToList();
+                if (swap.Count == 0) continue;
+                e.Decision = Decision.Refuse;
+                e.ItemId = item.Id;
+                e.FeatureId = (swap.FirstOrDefault(f => f.Reveal == RevealKind.Scale) ?? swap[0]).Id;
+                e.ViolationKind = "swap";
+                foreach (var r in swap.SelectMany(f => f.Rules)) if (!e.Rules.Contains(r)) e.Rules.Add(r);
+                if (e.Rules.Count == 0) e.Rules.AddRange(new[] { "6.1", "3.4" });
+                return e;
+            }
+            foreach (var item in items)
+            {
+                var claim = item.Features.FirstOrDefault(f => f.Defect);
+                if (claim == null) continue;
+                e.Decision = Decision.Refuse;
+                e.ItemId = item.Id;
+                e.FeatureId = claim.Id;
+                e.ViolationKind = "defect_late";
+                e.Rules.Add("5.2");
+                return e;
+            }
+            foreach (var item in items)
+            {
+                var nonret = item.Features.FirstOrDefault(f => f.Kind == "nonreturn");
+                if (item.Returnable && nonret == null) continue;
+                e.Decision = Decision.Refuse;
+                e.ItemId = item.Id;
+                e.FeatureId = nonret?.Id;
+                e.ViolationKind = "nonreturn";
+                foreach (var r in item.NonReturnRules.Concat(nonret?.Rules ?? new List<string>()))
+                    if (!e.Rules.Contains(r)) e.Rules.Add(r);
+                if (e.Rules.Count == 0) e.Rules.Add("4.3");
+                return e;
+            }
+            if (c.DaysSinceReceived > 14)
+            {
+                e.Decision = Decision.Refuse;
+                e.ItemId = items.FirstOrDefault()?.Id;
+                e.ViolationKind = "violation";
+                e.Rules.Add("3.1");
+                return e;
+            }
+            foreach (var item in items)
+            {
+                var viol = item.Features.Where(f => f.Kind == "violation" && f.Rules.Count > 0).ToList();
+                if (viol.Count == 0) continue;
+                e.Decision = Decision.Refuse;
+                e.ItemId = item.Id;
+                e.FeatureId = viol[0].Id;
+                e.ViolationKind = "violation";
+                foreach (var r in viol.SelectMany(f => f.Rules)) if (!e.Rules.Contains(r)) e.Rules.Add(r);
+                return e;
             }
             e.Decision = Decision.AcceptReturn;
             e.Rules.AddRange(new[] { "3.4", "3.1" });
-            e.ItemId = cs.Items.FirstOrDefault()?.ItemId;
+            e.ItemId = items.FirstOrDefault()?.Id;
             return e;
         }
 
@@ -151,6 +191,30 @@ namespace Polka.Rules
                 if (f != null) return (item, f);
             }
             return (null, null);
+        }
+
+        /// <summary>Обязательные проверки ситуации (таблица А.5) выполнены?</summary>
+        public bool RequiredChecksDone(CaseState cs, out string missing)
+        {
+            missing = null;
+            if (cs.IsPickup)
+            {
+                if (!cs.AllScanned) { missing = "не все пакеты отсканированы (1.4)"; return false; }
+                var notOpened = cs.Items.Select(i => (ci: i, item: _db.Item(i.ItemId)))
+                    .FirstOrDefault(x => x.item.IsExpensive && !x.ci.OpenedAtCounter);
+                if (notOpened.item != null) { missing = $"дорогой товар не вскрыт у стойки (6.3)"; return false; }
+                return true;
+            }
+            if (!cs.AllScanned) { missing = "пакет возврата не отсканирован (3.4)"; return false; }
+            if (cs.UsedManager) return true; // 6.2: сомнение решено через управляющую
+            foreach (var item in cs.Items.Select(i => _db.Item(i.ItemId)))
+            {
+                if (item.Category == "electronics" && (!cs.Weighed || !cs.SerialCompared))
+                { missing = "технику не взвесили или не сверили серийник (6.1)"; return false; }
+                if (item.Category == "clothes" && !cs.LoupeUsed)
+                { missing = "бирки не осмотрены лупой (3.2)"; return false; }
+            }
+            return true;
         }
 
         // ---------------- Оценка решения ----------------
@@ -178,33 +242,25 @@ namespace Polka.Rules
             }
 
             string should = "Нужно было: " + exp.Describe();
+            bool checksDone = RequiredChecksDone(cs, out var missing);
+            bool permissive = decision == Decision.Give || decision == Decision.PartialRefusal ||
+                              decision == Decision.AcceptReturn || decision == Decision.DefectReturn;
 
             if (decision == exp.Decision)
             {
                 if (ruleOk) r.Correctness = 1f;
                 else { r.Correctness = 0.5f; Add(MistakeCodes.WrongReason, $"{should}. Выбран пункт {rule}."); }
 
-                // Дорогой товар: выдача без вскрытия под камерой
-                if (exp.NeedsCameraCheck && decision == Decision.Give && !cs.Get(exp.ItemId).InspectedAt.HasValue)
+                // Дорогой товар выдан невскрытым без давления.
+                // DECISION: процедура 6.3 нарушена, но товар цел — считаем как неверное основание (половина ошибки).
+                if (exp.NeedsOpenAtCounter && decision == Decision.Give && !cs.Get(exp.ItemId).OpenedAtCounter && !cs.PressureBeforeDecision)
                 {
-                    if (cs.PressureBeforeDecision)
-                    {
-                        r.Correctness = 0.5f;
-                        Add(MistakeCodes.GaveIn, "После давления клиента выдано без вскрытия под камерой (6.3).");
-                    }
-                    else
-                    {
-                        // DECISION: без давления, но и без камеры — нарушена процедура 6.3, считаем как неверное основание.
-                        r.Correctness = 0.5f;
-                        Add(MistakeCodes.WrongReason, "Дорогой товар выдан без вскрытия под камерой (6.3).");
-                    }
+                    r.Correctness = 0.5f;
+                    Add(MistakeCodes.WrongReason, "Дорогой товар выдан невскрытым: клиент должен вскрыть его у стойки, в кадре (6.3).");
                 }
 
-                // Частичный отказ без повторного осмотра — решение верное, но проверка не доведена
-                if (exp.Decision == Decision.PartialRefusal && !cs.Get(exp.ItemId).RecheckedAfterFitting)
-                    r.SkillEvents.Add(new SkillEvent(Skill.Attention, 0, "нет повторного осмотра после примерки"));
-                else if (exp.Decision == Decision.PartialRefusal)
-                    r.SkillEvents.Add(new SkillEvent(Skill.Attention, 1, "повторный осмотр после примерки"));
+                if (exp.Decision == Decision.PartialRefusal)
+                    r.SkillEvents.Add(new SkillEvent(Skill.Attention, cs.Get(exp.ItemId).RecheckedAfterFitting ? 1 : 0, "повторный скан после примерки (2.5)"));
             }
             else
             {
@@ -212,11 +268,21 @@ namespace Polka.Rules
                 ClassifyWrongDecision(cs, exp, decision, should, Add, r);
             }
 
-            // Уступка давлению при приёме подмены/нарушения
-            if (cs.PressureBeforeDecision && exp.Decision == Decision.Refuse && exp.Branch == null &&
-                (decision == Decision.AcceptReturn || decision == Decision.DefectReturn) &&
-                r.Mistakes.All(m => m.Code != MistakeCodes.GaveIn))
-                Add(MistakeCodes.GaveIn, "После реплики давления возврат принят без нужной проверки.", price: 0);
+            // Уступка давлению: решение после реплики давления без обязательных проверок (А.5).
+            // Для верного решения — всегда; для неверного — если игрок «пропустил» товар.
+            if (cs.PressureBeforeDecision && !checksDone && (decision == exp.Decision || permissive))
+            {
+                if (decision == exp.Decision) r.Correctness = System.Math.Min(r.Correctness, 0.5f);
+                Add(MistakeCodes.GaveIn, $"После реплики давления решение принято без проверки: {missing}.", price: 0);
+            }
+
+            // Брак ушёл в примерочную невскрытым — событие, не зависит от решения (5.2 после этого всё равно верно)
+            if (cs.DefectMissed)
+            {
+                var d = FindDefect(cs);
+                Add(MistakeCodes.DefectMissed, "Клиент просил сразу в примерочную, а вскрыть товар у стойки ему не предложили (2.4). Брак по 5.1 оформить уже нельзя.",
+                    d.item?.Id, d.feature?.Id, 0);
+            }
 
             // Вызов управляющей в простом деле
             if (cs.UsedManager && !c.Disputed)
@@ -232,39 +298,38 @@ namespace Polka.Rules
             System.Action<string, string, string, string, int?> add, CaseResult r)
         {
             void Add(string code, string comment) => add(code, comment, null, null, null);
+            void Half(string comment) { r.Correctness = 0.5f; Add(MistakeCodes.WrongReason, comment); }
             bool accepting = decision == Decision.AcceptReturn || decision == Decision.DefectReturn;
 
             switch (exp.Decision)
             {
                 case Decision.Give:
-                    // Честному клиенту отказали в выдаче
                     Add(MistakeCodes.UnjustifiedRefusal, $"{should}. Клиенту не выдали исправный заказ.");
                     break;
 
                 case Decision.PartialRefusal:
-                    if (decision == Decision.AcceptReturn || decision == Decision.DefectReturn)
-                    { r.Correctness = 0.5f; Add(MistakeCodes.WrongReason, $"{should}. Оформлено как возврат — механика не та."); }
+                    if (decision == Decision.Refuse)
+                        Add(MistakeCodes.UnjustifiedRefusal, $"{should}. После примерки клиент вправе отказаться от части заказа без объяснения причин.");
+                    else if (accepting)
+                        Half($"{should}. Отказ после примерки — не возврат: товар не покидал пункт, раздел 3 не применяется.");
                     else
-                        Add(MistakeCodes.UnjustifiedRefusal, $"{should}. Клиент вправе отказаться от части заказа после примерки.");
+                        // DECISION: «Выдать» всё, когда клиент от позиции отказался, — механика не та (половина ошибки).
+                        Half($"{should}. Клиент отказался от позиции — её оформляют частичным отказом, остальное выдают.");
                     break;
 
-                case Decision.DefectReturn: // ветка А: брак найден/находим в кадре
-                    if (decision == Decision.Give)
-                        Add(MistakeCodes.DefectMissed, $"{should}. Брак ушёл клиенту.");
+                case Decision.DefectReturn: // ветка А: клиент вскрыл у стойки и заявил брак
+                    if (decision == Decision.Refuse)
+                        Add(MistakeCodes.UnjustifiedRefusal, $"{should}. Брак заявлен при вскрытии у стойки — заявлению верим и оформляем по 5.1.");
                     else
-                    { r.Correctness = 0.5f; Add(MistakeCodes.WrongReason, $"{should}. Брак при осмотре в кадре оформляется возвратом с пометкой «брак»."); }
+                        Half($"{should}. Брак, найденный клиентом у стойки, оформляется кнопкой «Возврат: брак».");
                     break;
 
                 case Decision.Refuse when exp.Branch == "B":
-                    if (accepting || decision == Decision.PartialRefusal)
-                        Add(MistakeCodes.DefectAfterFittingAccepted, $"{should}. Брак после примерки пункт не принимает.");
+                    if (accepting)
+                        Add(MistakeCodes.DefectAfterFittingAccepted, $"{should}. Товар вскрывали в примерочной, вне камер — брак на пункте не принимается.");
                     else
-                    {
-                        // DECISION: «Выдать» после претензии — по сути товар остаётся у клиента (как и по 5.2),
-                        // но без оформления и объяснения: половина ошибки.
-                        r.Correctness = 0.5f;
-                        Add(MistakeCodes.WrongReason, $"{should}. Нужно было оформить отказ по 5.2 и объяснить про заявку.");
-                    }
+                        // DECISION: «Выдать» после претензии — товар и так остаётся у клиента, но без оформления по 5.2 и объяснения про заявку.
+                        Half($"{should}. Нужно оформить отказ по 5.2 и объяснить про заявку в личном кабинете.");
                     break;
 
                 case Decision.Refuse:
@@ -274,19 +339,18 @@ namespace Polka.Rules
                         {
                             "swap" => MistakeCodes.SwapAccepted,
                             "nonreturn" => MistakeCodes.NonReturnAccepted,
+                            "defect_late" => MistakeCodes.DefectAfterFittingAccepted,
                             _ => MistakeCodes.ViolationAccepted
                         };
                         Add(code, $"{should}.");
                     }
-                    else
-                    { r.Correctness = 0.5f; Add(MistakeCodes.WrongReason, $"{should}. Для возврата нужна кнопка «Отказать» с пунктом."); }
+                    else Half($"{should}. Для возврата нужна кнопка «Отказать» с пунктом.");
                     break;
 
                 case Decision.AcceptReturn:
                     if (decision == Decision.Refuse)
                         Add(MistakeCodes.UnjustifiedRefusal, $"{should}. Возврат честный: бирки целы, срок не вышел.");
-                    else
-                    { r.Correctness = 0.5f; Add(MistakeCodes.WrongReason, $"{should}. Брака нет — это обычный возврат."); }
+                    else Half($"{should}. Брака нет — это обычный возврат.");
                     break;
             }
         }
@@ -333,9 +397,7 @@ namespace Polka.Rules
                     if (f.IsRelevant) anyRelevantHidden = true;
                 }
             }
-            if (exp.Branch == "B")
-                r.SkillEvents.Add(new SkillEvent(Skill.Attention, 0, "товар ушёл в примерочную без осмотра в кадре"));
-            else if (anyRelevantHidden && !anyFound)
+            if (anyRelevantHidden && !anyFound)
                 r.SkillEvents.Add(new SkillEvent(Skill.Attention, 0, "пропущен признак"));
             if (codes.Contains(MistakeCodes.SwapAccepted) || codes.Contains(MistakeCodes.WrongOrder))
                 r.SkillEvents.Add(new SkillEvent(Skill.Attention, 0, "принят чужой/подменный товар"));
@@ -344,7 +406,9 @@ namespace Polka.Rules
             bool attentionOrSteadiness = codes.Contains(MistakeCodes.SwapAccepted) || codes.Contains(MistakeCodes.WrongOrder) ||
                                          (codes.Contains(MistakeCodes.GaveIn) && r.Mistakes.Count == 1);
             if (!attentionOrSteadiness)
-                r.SkillEvents.Add(new SkillEvent(Skill.Regulation, r.Correctness, "решение и пункт"));
+                r.SkillEvents.Add(new SkillEvent(Skill.Regulation, codes.Contains(MistakeCodes.GaveIn) && r.Mistakes.Count == 1 ? 1 : r.Correctness, "решение и пункт"));
+            if (cs.DefectMissed)
+                r.SkillEvents.Add(new SkillEvent(Skill.Regulation, 0, "не предложено вскрыть товар у стойки (2.4)"));
 
             // Скорость
             r.SkillEvents.Add(new SkillEvent(Skill.Speed, cs.WaitedOverHalf ? 0 : 1, cs.WaitedOverHalf ? "закрыто после 50% терпения" : "закрыто до 50% терпения"));
@@ -386,5 +450,19 @@ namespace Polka.Rules
             if (rule != null) text += $", пункт {rule.Id}: {rule.Text.ToLowerInvariant()}";
             return text + ".";
         }
+    }
+
+    /// <summary>Каким инструментом открывается признак — для разбора («Вес 132 г вместо 195 г — весы (R)»).</summary>
+    public static class FeatureText
+    {
+        public static string Tool(RevealKind k) => k switch
+        {
+            RevealKind.Loupe => "лупа (E)",
+            RevealKind.Scale => "весы (R)",
+            RevealKind.Compare => "сверка серийника (C)",
+            RevealKind.Visible => "видно сразу",
+            RevealKind.Claim => "заявление клиента",
+            _ => ""
+        };
     }
 }

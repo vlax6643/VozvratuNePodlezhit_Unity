@@ -68,6 +68,16 @@ namespace Polka.UI
                 main.Add(Ui.Text($"{did} → нужно: «{r.Expected.Describe()}»", "caption"));
                 var ruleText = db.Rule(r.Expected.MainRule)?.Text;
                 if (!string.IsNullOrEmpty(ruleText)) main.Add(Ui.Text($"Пункт {r.Expected.MainRule}: {ruleText}", "caption"));
+                // Г.3: какой признак был и каким инструментом его можно было найти
+                var keyItem = r.Expected.ItemId != null ? db.Item(r.Expected.ItemId) : null;
+                if (keyItem != null)
+                    foreach (var f in keyItem.Features.Where(f => f.IsRelevant))
+                    {
+                        bool found = r.Case.Found(keyItem.Id, f.Id);
+                        main.Add(Ui.Text($"{(found ? "✓" : "✗")} {f.Label ?? f.Id} — {FeatureText.Tool(f.Reveal)}{(found ? ", найдено" : ", не найдено")}",
+                            "caption " + (found ? "ok-text" : "error-text")));
+                    }
+                if (!string.IsNullOrEmpty(m.Comment)) main.Add(Ui.Text(m.Comment, "caption"));
                 row.Add(main);
                 row.Add(Ui.Text(m.Money == 0 ? (def.Half ? "½ ошибки" : "0 ₽") : Ui.Money(m.Money), "mistake-row__price"));
                 var rr = r; var mm = m;

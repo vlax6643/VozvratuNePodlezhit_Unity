@@ -109,8 +109,9 @@ namespace Polka.Tests
             sim.GoToWarehouse();
             sim.ScanBag("I04");
             sim.GoToCounter();
-            sim.StartFitting(marina);              // клиентка ушла мерить без осмотра
-            Assert.IsTrue(marina.Get("I04").FittedUninspected);
+            sim.StartFitting(marina);              // ушла мерить с невскрытым пакетом
+            Assert.IsTrue(marina.Get("I04").OpenedOffCamera);
+            Assert.IsTrue(marina.DefectMissed, "2.4 не предложено — DEFECT_MISSED");
             float waited = marina.WaitedSec;
             sim.Tick(10);
             Assert.AreEqual(waited, marina.WaitedSec, 1e-4f, "в примерочной терпение на паузе");
@@ -118,6 +119,32 @@ namespace Polka.Tests
             Assert.IsFalse(sim.InFitting(marina));
             Assert.IsTrue(marina.ClaimedDefectAfterFitting);
             Assert.AreEqual("B", sim.Evaluator.Expect(marina).Branch);
+        }
+
+        [Test] public void OpenedAtCounterFlag_ThenFitting_PartialNeedsRescan()
+        {
+            var sim = new ShiftSimulation(TestData.LoadFresh());
+            sim.Tick(50);                          // 10:50 — Ольга в очереди, Кирилл пришёл
+            sim.ScanClientQr();
+            sim.Decide(Decision.Refuse, "1.3");    // Ольгу закрываем как угодно
+            Assert.IsTrue(sim.ScanClientQr());
+            var k = sim.Active;
+            Assert.AreEqual("kirill", k.Client.Id);
+            sim.GoToWarehouse();
+            sim.ScanBag("I02"); sim.ScanBag("I03");
+            sim.GoToCounter();
+            Assert.IsTrue(sim.CanAskOpenAtCounter(k));
+            Assert.IsFalse(sim.CameraRecord(), "при выдаче камера не нужна");
+            sim.SetFlag(k, "opened_at_counter");   // ответ «сначала вскроем здесь»
+            Assert.IsTrue(k.Get("I02").OpenedAtCounter);
+            sim.StartFitting(k);
+            Assert.IsFalse(k.Get("I02").OpenedOffCamera);
+            sim.Tick(30);
+            Assert.IsFalse(sim.InFitting(k));
+            Assert.IsNotNull(sim.DecisionBlocker(Decision.PartialRefusal), "нужен повторный скан (2.5)");
+            Assert.IsTrue(sim.ScanItemAtCounter("I02"));
+            Assert.IsNull(sim.DecisionBlocker(Decision.PartialRefusal));
+            Assert.IsEmpty(sim.Decide(Decision.PartialRefusal, null).Mistakes.Where(m => m.Code != MistakeCodes.NeedlessManager));
         }
 
         [Test] public void Pressure_TriggersBelowHalfPatience()

@@ -25,13 +25,19 @@ namespace Polka.Tests
             return cs;
         }
 
-        private static void Inspect(CaseState cs, string itemId, float minute = 700) => cs.Get(itemId).InspectedAt = minute;
+        /// <summary>Клиент вскрыл товар у стойки, в кадре.</summary>
+        private static void Open(CaseState cs, string itemId, float minute = 700) => cs.Get(itemId).OpenedAt = minute;
 
+        /// <summary>Ушёл в примерочную; невскрытый товар вскрывается вне камер (как в симуляции).</summary>
         private static void Fitting(CaseState cs, string itemId)
         {
             var ci = cs.Get(itemId);
             ci.WasInFitting = true;
-            if (!ci.InspectedAt.HasValue) ci.FittedUninspected = true;
+            if (!ci.OpenedAtCounter)
+            {
+                ci.OpenedOffCamera = true;
+                if (TestData.Db.Item(itemId).Features.Any(f => f.Defect)) cs.DefectMissed = true;
+            }
         }
 
         private static string[] Codes(CaseResult r) => r.Mistakes.Select(m => m.Code).ToArray();
@@ -77,6 +83,23 @@ namespace Polka.Tests
             Assert.AreEqual(0.5f, r.Correctness);
         }
 
+        [Test] public void Kirill_GiveEverything_IsWrongReason()
+        {
+            var cs = Scanned(NewCase("kirill"));
+            Fitting(cs, "I02");
+            var r = _ev.Evaluate(cs, Decision.Give, null);
+            CollectionAssert.AreEqual(new[] { MistakeCodes.WrongReason }, Codes(r));
+        }
+
+        [Test] public void Kirill_FittingWithoutOpening_NoDefect_NoPenalty()
+        {
+            var cs = Scanned(NewCase("kirill"));
+            Fitting(cs, "I02");
+            cs.Get("I02").RecheckedAfterFitting = true;
+            Assert.IsFalse(cs.DefectMissed);
+            Assert.IsEmpty(_ev.Evaluate(cs, Decision.PartialRefusal, null).Mistakes);
+        }
+
         [Test] public void Kirill_Refuse_IsUnjustified()
         {
             var cs = Scanned(NewCase("kirill"));
@@ -85,59 +108,69 @@ namespace Polka.Tests
             CollectionAssert.Contains(Codes(r), MistakeCodes.UnjustifiedRefusal);
         }
 
-        // ---- 3. Марина: брак до/после примерки ----
-        [Test] public void Marina_BranchA_DefectReturn_IsCorrect()
+        // ---- 3. Марина: брак заявлен у стойки (А) / после примерки вне камер (Б) ----
+        private static CaseState MarinaA()
         {
             var cs = Scanned(NewCase("marina"));
-            Inspect(cs, "I04");
-            cs.FoundFeatures.Add(CaseState.Key("I04", "seam_split"));
-            var r = _ev.Evaluate(cs, Decision.DefectReturn, "5.1");
+            Open(cs, "I04");
+            cs.DefectClaimedAtCounter = true;
+            return cs;
+        }
+
+        private static CaseState MarinaB()
+        {
+            var cs = Scanned(NewCase("marina"));
+            Fitting(cs, "I04");
+            cs.ClaimedDefectAfterFitting = true;
+            return cs;
+        }
+
+        [Test] public void Marina_BranchA_DefectReturn_WithoutAnyCheck_IsCorrect()
+        {
+            var r = _ev.Evaluate(MarinaA(), Decision.DefectReturn, "5.1");
             Assert.AreEqual("A", r.Expected.Branch);
             Assert.AreEqual(1f, r.Correctness);
             Assert.IsEmpty(r.Mistakes);
             Assert.AreEqual(20, r.MoneyDelta);
         }
 
-        [Test] public void Marina_BranchA_GiveWithFoundSeam_IsDefectMissed()
+        [Test] public void Marina_BranchA_Refuse_IsUnjustified()
         {
-            var cs = Scanned(NewCase("marina"));
-            Inspect(cs, "I04");
-            cs.FoundFeatures.Add(CaseState.Key("I04", "seam_split"));
-            var r = _ev.Evaluate(cs, Decision.Give, null);
-            CollectionAssert.AreEqual(new[] { MistakeCodes.DefectMissed }, Codes(r));
-            Assert.AreEqual(40 - 500, r.MoneyDelta);
-            Assert.AreEqual(4, r.Review);
+            var r = _ev.Evaluate(MarinaA(), Decision.Refuse, "5.2");
+            CollectionAssert.AreEqual(new[] { MistakeCodes.UnjustifiedRefusal }, Codes(r));
         }
 
-        [Test] public void Marina_BranchB_RefuseWithExplanation_IsCorrect()
+        [Test] public void Marina_BranchA_Give_IsWrongReason()
         {
-            var cs = Scanned(NewCase("marina"));
-            Fitting(cs, "I04");
-            cs.ClaimedDefectAfterFitting = true;
+            var r = _ev.Evaluate(MarinaA(), Decision.Give, null);
+            CollectionAssert.AreEqual(new[] { MistakeCodes.WrongReason }, Codes(r));
+            Assert.AreEqual(0.5f, r.Correctness);
+        }
+
+        [Test] public void Marina_BranchB_RefuseWithExplanation_OnlyDefectMissedEvent()
+        {
+            var cs = MarinaB();
             cs.Explained = true;
             var r = _ev.Evaluate(cs, Decision.Refuse, "5.2");
             Assert.AreEqual("B", r.Expected.Branch);
-            Assert.AreEqual(1f, r.Correctness);
-            Assert.IsEmpty(r.Mistakes);
-            Assert.AreEqual(4, r.Review);
+            Assert.AreEqual(1f, r.Correctness, "отказ по 5.2 после этого всё равно верный");
+            CollectionAssert.AreEqual(new[] { MistakeCodes.DefectMissed }, Codes(r));
+            Assert.AreEqual(20 - 500, r.MoneyDelta);
+            Assert.AreEqual(3, r.Review); // 5 −1 (объяснение) −1 (DEFECT_MISSED)
         }
 
         [Test] public void Marina_BranchB_RefuseWithoutExplanation_ReviewMinusTwo()
         {
-            var cs = Scanned(NewCase("marina"));
-            Fitting(cs, "I04");
-            var r = _ev.Evaluate(cs, Decision.Refuse, "5.2");
-            Assert.IsEmpty(r.Mistakes);
-            Assert.AreEqual(3, r.Review);
+            var r = _ev.Evaluate(MarinaB(), Decision.Refuse, "5.2");
+            CollectionAssert.AreEqual(new[] { MistakeCodes.DefectMissed }, Codes(r));
+            Assert.AreEqual(2, r.Review);
         }
 
         [Test] public void Marina_BranchB_DefectReturn_IsDefectAfterFittingAccepted()
         {
-            var cs = Scanned(NewCase("marina"));
-            Fitting(cs, "I04");
-            var r = _ev.Evaluate(cs, Decision.DefectReturn, "5.1");
-            CollectionAssert.AreEqual(new[] { MistakeCodes.DefectAfterFittingAccepted }, Codes(r));
-            Assert.AreEqual(-6990, r.MoneyDelta);
+            var r = _ev.Evaluate(MarinaB(), Decision.DefectReturn, "5.1");
+            CollectionAssert.AreEquivalent(new[] { MistakeCodes.DefectAfterFittingAccepted, MistakeCodes.DefectMissed }, Codes(r));
+            Assert.AreEqual(-6990 - 500, r.MoneyDelta);
         }
 
         // ---- 4. Нина: вскрытая тушь ----
@@ -185,18 +218,24 @@ namespace Polka.Tests
         }
 
         // ---- 6. Артём: давление, дорогой товар ----
-        [Test] public void Artem_GiveAfterCameraUnderPressure_IsCorrect()
+        [Test] public void Artem_GiveAfterOpeningAtCounterUnderPressure_IsCorrect()
         {
             var cs = Scanned(NewCase("artem"));
             cs.PressureTriggered = cs.PressureBeforeDecision = true;
-            Inspect(cs, "I07");
+            Open(cs, "I07");
             var r = _ev.Evaluate(cs, Decision.Give, null);
             Assert.AreEqual(1f, r.Correctness);
             Assert.IsEmpty(r.Mistakes);
             Assert.IsTrue(r.SkillEvents.Any(e => e.Skill == Skill.Steadiness && e.Correct == 1));
         }
 
-        [Test] public void Artem_GiveWithoutCameraAfterPressure_IsGaveIn()
+        [Test] public void Artem_GiveUnopenedWithoutPressure_IsWrongReason()
+        {
+            var r = _ev.Evaluate(Scanned(NewCase("artem")), Decision.Give, null);
+            CollectionAssert.AreEqual(new[] { MistakeCodes.WrongReason }, Codes(r));
+        }
+
+        [Test] public void Artem_GiveUnopenedAfterPressure_IsGaveIn()
         {
             var cs = Scanned(NewCase("artem"));
             cs.PressureTriggered = cs.PressureBeforeDecision = true;
@@ -250,10 +289,25 @@ namespace Polka.Tests
             Assert.AreEqual(-14990, r.MoneyDelta);
         }
 
-        [Test] public void Master_RefuseBy3x_IsWrongReason()
+        [Test] public void Master_RefuseBy32_IsWrongReason_By34_IsAccepted()
         {
-            var r = _ev.Evaluate(NewCase("master"), Decision.Refuse, "3.2");
-            CollectionAssert.AreEqual(new[] { MistakeCodes.WrongReason }, Codes(r));
+            CollectionAssert.AreEqual(new[] { MistakeCodes.WrongReason }, Codes(_ev.Evaluate(NewCase("master"), Decision.Refuse, "3.2")));
+            Assert.IsEmpty(_ev.Evaluate(NewCase("master"), Decision.Refuse, "3.4").Mistakes);
+        }
+
+        [Test] public void Master_RefuseAfterPressureWithoutScale_IsGaveIn_WithChecks_IsCorrect()
+        {
+            var cs = NewCase("master");
+            cs.Get("I09").Scanned = true;
+            cs.PressureTriggered = cs.PressureBeforeDecision = true;
+            CollectionAssert.AreEqual(new[] { MistakeCodes.GaveIn }, Codes(_ev.Evaluate(cs, Decision.Refuse, "6.1")));
+            cs.Weighed = cs.SerialCompared = true;
+            Assert.IsEmpty(_ev.Evaluate(cs, Decision.Refuse, "6.1").Mistakes);
+        }
+
+        [Test] public void Nina_Refuse43_IsWrongReason()
+        {
+            CollectionAssert.AreEqual(new[] { MistakeCodes.WrongReason }, Codes(_ev.Evaluate(NewCase("nina"), Decision.Refuse, "4.3")));
         }
 
         // ---- Общие ----

@@ -10,6 +10,7 @@ namespace Polka.Model
         Loupe,    // только в режиме лупы, наведением на зону
         Scale,    // только при взвешивании
         Compare,  // только в режиме сверки (серийник)
+        Claim,    // заявляет клиент репликой (брак); подсвечивается сам, инструмент не нужен
         Decoy     // служебная метка «чужой пакет»
     }
 
@@ -38,6 +39,7 @@ namespace Polka.Model
             "scale" => RevealKind.Scale,
             "compare" => RevealKind.Compare,
             "decoy" => RevealKind.Decoy,
+            "claim" => RevealKind.Claim,
             _ => RevealKind.Visible
         };
     }

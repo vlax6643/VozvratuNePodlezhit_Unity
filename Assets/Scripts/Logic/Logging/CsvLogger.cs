@@ -12,7 +12,7 @@ namespace Polka.Logging
     {
         public const string Header =
             "player,client_id,case_type,arrive,closed,decision,rule,expected_decision,expected_rule,correct," +
-            "mistake_code,money_delta,review,found_features,inspected_before_fitting,used_manager,pressure_triggered";
+            "mistake_code,money_delta,review,found_features,opened_at_counter,defect_claimed_at_counter,used_manager,pressure_triggered";
 
         public static string Build(string player, ShiftSimulation sim)
         {
@@ -47,8 +47,6 @@ namespace Polka.Logging
             var cs = r.Case;
             var inv = CultureInfo.InvariantCulture;
             string correct = r.Correctness >= 1f ? "1" : r.Correctness > 0f ? "0.5" : "0";
-            bool inspectedBeforeFitting = cs.Flags.Contains("inspected_before_fitting") ||
-                                          cs.Items.Any(i => i.WasInFitting && !i.FittedUninspected);
             return string.Join(",",
                 Esc(player),
                 cs.Client.Id,
@@ -64,7 +62,8 @@ namespace Polka.Logging
                 r.MoneyDelta.ToString(inv),
                 r.Review.ToString(inv),
                 Esc(string.Join(";", cs.FoundFeatures.OrderBy(x => x))),
-                inspectedBeforeFitting ? "1" : "0",
+                cs.Items.Any(i => i.OpenedAtCounter) ? "1" : "0",
+                cs.DefectClaimedAtCounter ? "1" : "0",
                 cs.UsedManager ? "1" : "0",
                 cs.PressureTriggered ? "1" : "0");
         }
