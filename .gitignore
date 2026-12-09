@@ -20,3 +20,5 @@
 crashlytics-build.properties
 /AgentScripts/
 /Screenshots/
+
+/Builds/
