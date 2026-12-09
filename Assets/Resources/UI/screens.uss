@@ -16,23 +16,47 @@
 .menu__exit { height: 52px; }
 .menu__footer { margin-top: 24px; -unity-text-align: middle-center; }
 
-/* --- Брифинг --- */
-.briefing { flex-direction: row; padding: 72px 120px; align-items: center; }
-.briefing__portrait-col { width: 620px; height: 780px; margin-right: 56px; }
-.briefing__portrait { flex-grow: 1; border-radius: 24px; }
-.briefing__name { margin-top: 12px; -unity-text-align: middle-center; }
-.briefing__main { flex-grow: 1; height: 780px; justify-content: space-between; }
-.briefing__bubble { padding: 32px 36px; min-height: 260px; }
-.briefing__bubble-text { font-size: 28px; white-space: normal; color: var(--text); }
-.briefing__progress { margin-top: 16px; }
-.briefing__nav { flex-direction: row; justify-content: flex-end; margin-top: 16px; }
-.briefing__goals { padding: 24px 28px; }
-.goal-row { flex-direction: row; align-items: center; margin-top: 12px; }
-.goal-row__icon { width: 40px; height: 40px; border-radius: 10px; background-color: var(--bg-2); margin-right: 14px; align-items: center; justify-content: center; }
-.goal-row__icon Label { font-size: 20px; color: var(--accent-dark); -unity-font-definition: resource("Fonts/Rubik-Bold"); }
-.briefing__tips { margin-top: 8px; }
-.tip { margin-top: 6px; }
-.briefing__open { height: 72px; font-size: 26px; }
+/* --- Брифинг: сцена у стойки --- */
+.briefing { padding: 0; }
+.briefing__bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -unity-background-scale-mode: scale-and-crop; }
+.briefing__shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(251, 244, 234, 0.45); }
+.briefing__portrait {
+    position: absolute; left: 110px; bottom: 0; width: 640px; height: 940px;
+    -unity-background-scale-mode: scale-to-fit; background-position-y: bottom;
+}
+.briefing__bubble {
+    position: absolute; left: 760px; top: 140px; width: 1020px; min-height: 250px;
+    padding: 30px 40px 24px 40px; border-radius: 22px;
+}
+.briefing__tail {
+    position: absolute; left: -15px; top: 74px; width: 30px; height: 30px; rotate: 45deg;
+    background-color: var(--card); border-left-width: 1px; border-bottom-width: 1px; border-color: var(--border);
+}
+.briefing__speaker { font-size: 18px; color: var(--accent-dark); -unity-font-definition: resource("Fonts/Rubik-Bold"); margin-bottom: 10px; }
+.briefing__bubble-text { font-size: 30px; white-space: normal; color: var(--text); flex-grow: 1; }
+.briefing__nav { flex-direction: row; align-items: center; margin-top: 22px; }
+.briefing__dots { flex-direction: row; flex-grow: 1; }
+.briefing__dot { width: 10px; height: 10px; border-radius: 5px; background-color: var(--border); margin-right: 8px; }
+.briefing__dot--on { background-color: var(--accent); width: 26px; }
+.briefing__hint { margin-right: 18px; }
+.briefing__skip { height: 40px; padding: 0 18px; font-size: 16px; }
+.briefing__goals {
+    position: absolute; left: 760px; top: 440px; width: 1020px;
+    padding: 26px 40px 30px 40px; border-radius: 22px;
+}
+.briefing__goal-row { flex-direction: row; margin-top: 16px; }
+.briefing__goal { flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; margin-right: 16px;
+    padding: 14px 18px; border-radius: 14px; background-color: var(--bg-2); }
+.briefing__goal-icon { width: 48px; height: 48px; border-radius: 12px; background-color: var(--card); margin-right: 14px;
+    font-size: 24px; -unity-text-align: middle-center; color: var(--accent-dark); -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.briefing__goal-text { flex-shrink: 1; }
+.briefing__goal-title { font-size: 22px; -unity-font-definition: resource("Fonts/Rubik-Bold"); color: var(--text); }
+.briefing__keys { flex-direction: row; flex-wrap: wrap; margin-top: 20px; }
+.briefing__key { flex-direction: row; align-items: center; margin: 0 18px 10px 0; }
+.briefing__keycap { min-width: 30px; height: 30px; padding: 0 8px; border-radius: 7px; border-width: 1px; border-bottom-width: 3px;
+    border-color: var(--border); background-color: var(--card); font-size: 15px; -unity-text-align: middle-center;
+    -unity-font-definition: resource("Fonts/Rubik-Bold"); color: var(--text); margin-right: 8px; }
+.briefing__open { height: 76px; font-size: 26px; margin-top: 14px; }
 
 /* --- Разбор --- */
 .debrief { padding: 40px 64px; }

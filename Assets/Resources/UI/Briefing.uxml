@@ -2,33 +2,39 @@
     <ui:Style src="theme.uss" />
     <ui:Style src="screens.uss" />
     <ui:VisualElement name="briefing" class="screen briefing">
-        <ui:VisualElement class="briefing__portrait-col">
-            <ui:VisualElement name="portrait" class="briefing__portrait" />
-            <ui:Label text="Галина Петровна, наставница" class="caption briefing__name" />
+        <ui:VisualElement name="bg" class="briefing__bg" picking-mode="Ignore" />
+        <ui:VisualElement class="briefing__shade" picking-mode="Ignore" />
+        <ui:VisualElement name="portrait" class="briefing__portrait" picking-mode="Ignore" />
+        <ui:VisualElement name="bubble" class="card briefing__bubble">
+            <ui:VisualElement class="briefing__tail" picking-mode="Ignore" />
+            <ui:Label text="Галина Петровна · наставница" class="briefing__speaker" />
+            <ui:Label name="line" text="…" class="briefing__bubble-text" />
+            <ui:VisualElement class="briefing__nav">
+                <ui:VisualElement name="dots" class="briefing__dots" />
+                <ui:Label name="hint" text="клик / пробел — дальше" class="caption briefing__hint" />
+                <ui:Button name="btn-skip" text="Пропустить  »" class="btn briefing__skip" />
+            </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement class="briefing__main">
-            <ui:VisualElement class="card briefing__bubble">
-                <ui:Label name="line" text="…" class="briefing__bubble-text" />
-                <ui:Label name="progress" text="1 / 5" class="caption briefing__progress" />
-                <ui:VisualElement class="briefing__nav">
-                    <ui:Button name="btn-next" text="Дальше  ›" class="btn" />
+        <ui:VisualElement name="goals" class="card briefing__goals hidden">
+            <ui:Label text="Цели смены" class="h2" />
+            <ui:VisualElement class="briefing__goal-row">
+                <ui:VisualElement class="briefing__goal">
+                    <ui:Label text="★" class="briefing__goal-icon" />
+                    <ui:VisualElement class="briefing__goal-text">
+                        <ui:Label name="goal-rating" text="Рейтинг ≥ 4,3" class="briefing__goal-title" />
+                        <ui:Label name="goal-rating-sub" text="" class="caption" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="briefing__goal">
+                    <ui:Label text="₽" class="briefing__goal-icon" />
+                    <ui:VisualElement class="briefing__goal-text">
+                        <ui:Label name="goal-money" text="Деньги ≥ 0 ₽" class="briefing__goal-title" />
+                        <ui:Label name="goal-money-sub" text="" class="caption" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement class="card briefing__goals">
-                <ui:Label text="Цели смены" class="h2" />
-                <ui:VisualElement class="goal-row">
-                    <ui:VisualElement class="goal-row__icon"><ui:Label text="★" /></ui:VisualElement>
-                    <ui:Label name="goal-rating" text="Рейтинг пункта ≥ 4,3" class="body" />
-                </ui:VisualElement>
-                <ui:VisualElement class="goal-row">
-                    <ui:VisualElement class="goal-row__icon"><ui:Label text="₽" /></ui:VisualElement>
-                    <ui:Label name="goal-money" text="Деньги пункта ≥ 0 ₽" class="body" />
-                </ui:VisualElement>
-                <ui:VisualElement class="briefing__tips">
-                    <ui:Label text="Q — сканер · W — склад · E — лупа · R — весы · T — камера · C — сверка · F — справочник · 1–5 — решения · M — управляющая · Tab — вкладки" class="caption tip" />
-                </ui:VisualElement>
-            </ui:VisualElement>
-            <ui:Button name="btn-open" text="Открыть смену" class="btn btn--accent briefing__open" />
+            <ui:VisualElement name="keys" class="briefing__keys" />
+            <ui:Button name="btn-open" text="Открыть смену  ·  Пробел" class="btn btn--accent briefing__open" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
