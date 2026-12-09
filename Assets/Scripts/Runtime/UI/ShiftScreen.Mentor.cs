@@ -21,7 +21,8 @@ namespace Polka.UI
             _mentor = Ui.El("mentor card");
             var head = Ui.El("mentor__head");
             var avatar = Ui.El("mentor__avatar");
-            if (Art.Exists("Characters/galina_neutral")) avatar.style.backgroundImage = new StyleBackground(Art.Load("Characters/galina_neutral"));
+            var face = Art.Exists("Characters/galina_avatar") ? "Characters/galina_avatar" : "Characters/galina_neutral";
+            if (Art.Exists(face)) avatar.style.backgroundImage = new StyleBackground(Art.Load(face));
             head.Add(avatar);
             var col = Ui.El("mentor__col");
             col.Add(Ui.Text("Галина Петровна", "mentor__name"));
