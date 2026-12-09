@@ -403,6 +403,14 @@ namespace Polka.UI
             if (kb.tKey.wasPressedThisFrame) ToolCamera();
             if (kb.cKey.wasPressedThisFrame) ToolCompare();
             if (kb.mKey.wasPressedThisFrame) ToolManager();
+            // Пока клиент ждёт ответа, цифры выбирают реплику, а не решение
+            if (_sim.Active != null && _runners.TryGetValue(_sim.Active, out var runner) && runner.CurrentOptions != null)
+            {
+                var digits = new[] { (kb.digit1Key, kb.numpad1Key), (kb.digit2Key, kb.numpad2Key), (kb.digit3Key, kb.numpad3Key), (kb.digit4Key, kb.numpad4Key) };
+                for (int i = 0; i < digits.Length && i < runner.CurrentOptions.Options.Count; i++)
+                    if (digits[i].Item1.wasPressedThisFrame || digits[i].Item2.wasPressedThisFrame) { ChooseOption(i); break; }
+                return;
+            }
             if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) OnDecision(Decision.Give);
             if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) OnDecision(Decision.PartialRefusal);
             if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) OnDecision(Decision.AcceptReturn);

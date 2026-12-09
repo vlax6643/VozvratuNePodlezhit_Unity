@@ -455,13 +455,20 @@ namespace Polka.UI
             Ui.Show(_lens, _mode == ToolMode.Loupe);
         }
 
+        private string _bubbleKey;
+
         private void RefreshBubble()
         {
             if (_sim == null) return;
             var cs = _sim.Active;
-            _bubbleOptions.Clear();
             YarnRunnerView(cs, out var speaker, out var text, out var options, out bool canAskOpen);
             bool show = text != null || options != null;
+            // Пересобираем только при смене содержимого: иначе кнопки ответов пересоздаются каждый кадр и клик теряется
+            var key = show + "|" + speaker + "|" + text + "|" + (options == null ? "" : string.Join("¦", options)) + "|" + canAskOpen
+                      + "|" + (_farewellCase != null && cs != _farewellCase);
+            if (key == _bubbleKey) return;
+            _bubbleKey = key;
+            _bubbleOptions.Clear();
             Ui.Show(_bubble, show);
             if (!show) return;
             _bubbleSpeaker.text = speaker ?? "";
@@ -475,7 +482,7 @@ namespace Polka.UI
                 }
             if (canAskOpen && options == null)
                 _bubbleOptions.Add(Ui.Btn("«Вскройте, пожалуйста, здесь, у стойки» (1 мин)", "btn bubble__option", AskOpen));
-            _bubbleHint.text = options != null ? "выберите ответ"
+            _bubbleHint.text = options != null ? "клик или клавиша 1–" + options.Count
                 : canAskOpen ? "по желанию клиента"
                 : _farewellCase != null && cs != _farewellCase ? "" : "клик / пробел — дальше";
         }
