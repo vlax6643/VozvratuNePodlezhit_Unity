@@ -446,7 +446,7 @@ namespace Polka.Rules
         {
             var e = Expect(cs);
             var rule = e.Rules.Count > 0 ? _db.Rule(e.MainRule) : null;
-            string text = $"Галина Петровна: Тут — «{DecisionText.Title(e.Decision)}»";
+            string text = $"Управляющая: тут — «{DecisionText.Title(e.Decision)}»";
             if (rule != null) text += $", пункт {rule.Id}: {rule.Text.ToLowerInvariant()}";
             return text + ".";
         }

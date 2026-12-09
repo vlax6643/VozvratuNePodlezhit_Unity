@@ -315,15 +315,20 @@ namespace Polka.Sim
             else StateChanged?.Invoke();
         }
 
-        /// <summary>Клик по зоне признака: лупа для loupe, без инструмента для visible.</summary>
+        /// <summary>Клиент показал на брак (у стойки или после примерки): место видно, но проверить его сотрудник должен сам, лупой.</summary>
+        public bool IsClaimed(CaseState cs, Feature f) =>
+            cs != null && f != null && f.Defect && f.Reveal == RevealKind.Claim && (cs.DefectClaimedAtCounter || cs.ClaimedDefectAfterFitting);
+
+        /// <summary>Клик по зоне признака: лупа для loupe и заявленного брака, без инструмента для visible.</summary>
         public bool RevealFeature(string itemId, string featureId)
         {
             if (!CanUseCounterTool(out var cs)) return false;
             var item = Db.Item(itemId);
             var f = item.FindFeature(featureId);
             if (f == null || cs.Found(itemId, featureId)) return false;
-            if (f.Reveal == RevealKind.Loupe && !_loupeOn) return false;
-            if (f.Reveal != RevealKind.Loupe && f.Reveal != RevealKind.Visible) return false;
+            bool claimed = IsClaimed(cs, f);
+            if ((f.Reveal == RevealKind.Loupe || claimed) && !_loupeOn) return false;
+            if (f.Reveal != RevealKind.Loupe && f.Reveal != RevealKind.Visible && !claimed) return false;
             cs.FoundFeatures.Add(CaseState.Key(itemId, featureId));
             Notice?.Invoke("Найдено: " + (f.Label ?? f.Id));
             StateChanged?.Invoke();
@@ -434,7 +439,7 @@ namespace Polka.Sim
             {
                 cs.ClaimedDefectAfterFitting = true;
                 var defect = Db.Item(f.Item).Features.FirstOrDefault(x => x.Defect);
-                if (defect != null) cs.FoundFeatures.Add(CaseState.Key(f.Item, defect.Id)); // клиент сам показал брак
+                // брак заявлен клиентом; найденным он станет, когда сотрудник сам осмотрит место лупой
             }
             FittingEnded?.Invoke(cs, f.Item);
             RequestNode(cs, f.BackNode);
@@ -450,11 +455,6 @@ namespace Polka.Sim
             if (flag == "defect_claimed_at_counter")
             {
                 cs.DefectClaimedAtCounter = true;
-                foreach (var ci in cs.Items)
-                {
-                    var defect = Db.Item(ci.ItemId).Features.FirstOrDefault(x => x.Defect);
-                    if (defect != null) cs.FoundFeatures.Add(CaseState.Key(ci.ItemId, defect.Id)); // клиент сам показал брак
-                }
             }
             StateChanged?.Invoke();
         }

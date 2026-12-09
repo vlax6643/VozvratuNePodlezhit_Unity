@@ -22,7 +22,8 @@
 }
 .case-tab--active { background-color: var(--accent); border-color: var(--accent-dark); }
 .case-tab__icon { width: 30px; height: 30px; border-radius: 8px; background-color: var(--bg-2); margin-right: 10px; -unity-text-align: middle-center; -unity-font-definition: resource("Fonts/Rubik-Bold"); color: var(--accent-dark); }
-.case-tab__text { flex-grow: 1; }
+.case-tab__text { flex-grow: 1; flex-shrink: 1; overflow: hidden; }
+.case-tab__title, .case-tab__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .case-tab__title { font-size: 17px; -unity-font-definition: resource("Fonts/Rubik-Bold"); }
 .case-tab__sub { font-size: 14px; color: var(--text-2); }
 .case-tab--active .case-tab__sub { color: var(--text); }
@@ -43,10 +44,10 @@
 .hud-chip__goal { font-size: 13px; color: var(--text-2); margin-top: -2px; }
 .hud-chip__goal--bad { color: var(--error); }
 .hud-chip__goal--good { color: var(--ok); }
-.money-popups { position: absolute; left: 0; right: 0; top: 56px; height: 0; overflow: visible; }
+.money-popups { position: absolute; right: 60px; top: 58px; width: 300px; height: 0; overflow: visible; }
 .money-popup {
-    position: absolute; left: 0; padding: 4px 10px; border-radius: 10px;
-    background-color: var(--dark); color: var(--card); font-size: 18px; -unity-font-definition: resource("Fonts/Rubik-Bold");
+    position: absolute; right: 0; max-width: 300px; padding: 4px 10px; border-radius: 10px; white-space: normal;
+    background-color: var(--dark); color: var(--card); font-size: 15px; -unity-font-definition: resource("Fonts/Rubik-Bold");
     transition-property: translate, opacity; transition-duration: 1.6s;
 }
 .money-popup--plus { background-color: var(--ok); }
@@ -64,6 +65,14 @@
 .tool:active { scale: 0.96 0.96; }
 .tool--on { background-color: var(--accent); border-color: var(--accent-dark); }
 .tool--disabled { opacity: 0.45; }
+.tool--attention { border-color: var(--accent); border-width: 3px; background-color: #FFE9D4; }
+.hud-chip--button:hover { border-color: var(--accent); }
+.hud-speed { margin-left: 10px; padding: 2px 8px; border-radius: 8px; font-size: 15px; color: var(--text-2); background-color: var(--bg-2); -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.hud-speed--fast { color: var(--card); background-color: var(--accent); }
+.item-empty { position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; }
+.item-empty__icon { width: 72px; height: 72px; opacity: 0.85; -unity-background-scale-mode: scale-to-fit; }
+.item-empty__title { margin-top: 10px; font-size: 20px; color: var(--card); -unity-font-definition: resource("Fonts/Rubik-Bold"); white-space: normal; -unity-text-align: middle-center; }
+.item-empty__btn { margin-top: 14px; height: 48px; padding: 0 22px; font-size: 17px; }
 .tool__icon { width: 44px; height: 44px; -unity-background-scale-mode: scale-to-fit; }
 .tool__glyph { font-size: 30px; color: var(--accent-dark); -unity-font-definition: resource("Fonts/Rubik-Bold"); -unity-text-align: middle-center; height: 44px; }
 .tool--on .tool__glyph { color: var(--text); }
@@ -78,10 +87,18 @@
 .patience__value { margin-left: 12px; width: 52px; -unity-text-align: middle-right; font-size: 17px; }
 .client-portrait { width: 560px; height: 620px; -unity-background-scale-mode: scale-to-fit; }
 .client-portrait.placeholder { width: 480px; height: 560px; }
-.fitting-sign, .empty-counter {
+.fitting-sign {
     position: absolute; top: 200px; width: 460px; padding: 24px; align-items: center;
     background-color: var(--card); border-radius: 16px; border-width: 1px; border-color: var(--border);
 }
+/* пустая стойка: небольшая плашка, а не карточка на пол-экрана */
+.empty-counter {
+    position: absolute; top: 300px; max-width: 520px; padding: 12px 20px; align-items: center;
+    background-color: rgba(255, 251, 245, 0.92); border-radius: 14px; border-width: 1px; border-color: var(--border);
+}
+.empty-counter .h2 { font-size: 20px; white-space: normal; -unity-text-align: middle-center; }
+.empty-counter .caption { margin-top: 2px; white-space: normal; -unity-text-align: middle-center; }
+.empty-counter__skip { margin-top: 10px; height: 44px; padding: 0 18px; font-size: 16px; }
 
 /* ---------- облако реплики ---------- */
 .bubble { position: absolute; left: 1150px; top: 130px; width: 300px; padding: 14px 18px; }
@@ -114,9 +131,11 @@
 .feature-mark--hover { border-color: var(--accent); background-color: rgba(238, 125, 43, 0.18); }
 .feature-mark--found { border-color: var(--ok); background-color: rgba(62, 142, 90, 0.16); }
 .feature-mark--visible { border-color: rgba(200, 69, 43, 0.6); }
+.feature-mark--claimed { border-color: var(--accent); background-color: rgba(238, 125, 43, 0.14); }
+.feature-mark--claimed .feature-mark__label { background-color: var(--accent); }
 .feature-mark__label { position: absolute; left: 0; bottom: -26px; font-size: 13px; padding: 2px 6px; border-radius: 6px; background-color: var(--ok); color: var(--card); white-space: nowrap; }
 .drawn-feature { position: absolute; }
-.item-caption { position: absolute; left: 14px; top: 12px; }
+.item-caption { position: absolute; left: 14px; top: 12px; max-width: 700px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-mode { position: absolute; right: 14px; top: 12px; padding: 6px 12px; border-radius: 10px; background-color: var(--accent); color: var(--text); font-size: 15px; -unity-font-definition: resource("Fonts/Rubik-Bold"); }
 .loupe-lens { position: absolute; width: 120px; height: 120px; border-radius: 60px; border-width: 4px; border-color: var(--accent); background-color: rgba(255,255,255,0.10); }
 .scales { position: absolute; left: 1010px; top: 196px; width: 200px; height: 200px; align-items: center; justify-content: center; }
@@ -245,7 +264,7 @@
 .notice {
     position: absolute; left: 560px; width: 800px; top: 84px; padding: 10px 18px;
     background-color: var(--dark); color: var(--card); border-radius: 12px; font-size: 18px;
-    -unity-text-align: middle-center; white-space: normal;
+    -unity-text-align: middle-center; white-space: normal; overflow: hidden;
 }
 
 /* ---------- оверлеи ---------- */
@@ -267,3 +286,20 @@
 
 .fade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(251, 244, 234, 0.92); align-items: center; justify-content: center; }
 .fade__text { font-size: 48px; }
+
+/* ---------- наставница x 196–456, y 88–460 ---------- */
+.mentor {
+    position: absolute; left: 196px; top: 88px; width: 260px; padding: 12px 14px;
+    border-color: var(--accent); border-width: 2px;
+    transition-property: scale; transition-duration: 0.25s;
+}
+.mentor--pulse { scale: 1.04 1.04; }
+.mentor__head { flex-direction: row; align-items: center; }
+.mentor__avatar {
+    width: 56px; height: 56px; border-radius: 28px; background-color: var(--bg-2);
+    -unity-background-scale-mode: scale-and-crop; overflow: hidden; margin-right: 10px;
+}
+.mentor__col { flex-shrink: 1; }
+.mentor__name { font-size: 16px; color: var(--text); -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.mentor__sub { font-size: 12px; color: var(--text-2); }
+.mentor__text { margin-top: 10px; font-size: 16px; color: var(--text); white-space: normal; }

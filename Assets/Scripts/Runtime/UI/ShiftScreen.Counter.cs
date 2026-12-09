@@ -18,7 +18,9 @@ namespace Polka.UI
         private VisualElement _patienceFill, _deskItems, _itemStage, _itemImage, _itemOverlays, _itemZones, _scales;
         private VisualElement _sideCard, _sideLog, _decisions, _camCounter, _lens;
         private Label _patienceValue, _bubbleSpeaker, _bubbleText, _bubbleHint, _itemCaption, _toolMode;
-        private Label _scalesValue, _scalesNote, _emptyTitle, _emptyHint, _fittingText;
+        private Label _scalesValue, _scalesNote, _emptyTitle, _emptyHint, _fittingText, _itemEmptyTitle;
+        private Button _skipButton, _itemEmptyButton;
+        private VisualElement _itemEmpty, _itemEmptyIcon;
         private Button _tabCard, _tabLog;
         private readonly Dictionary<string, VisualElement> _toolButtons = new Dictionary<string, VisualElement>();
         private readonly Dictionary<Decision, VisualElement> _decisionButtons = new Dictionary<Decision, VisualElement>();
@@ -51,12 +53,30 @@ namespace Polka.UI
             _emptyCounter = Root.Q("empty-counter");
             _emptyTitle = Root.Q<Label>("empty-title");
             _emptyHint = Root.Q<Label>("empty-hint");
+            BuildMentor();
+            _skipButton = new Button(StartSkip) { text = "⏩  Перемотать до клиента · Пробел" };
+            _skipButton.AddToClassList("btn");
+            _skipButton.AddToClassList("empty-counter__skip");
+            _emptyCounter.Add(_skipButton);
             _patienceBox = Root.Q("patience");
             _patienceFill = Root.Q("patience-fill");
             _patienceValue = Root.Q<Label>("patience-value");
             _deskItems = Root.Q("desk-items");
             _itemStage = Root.Q("item-stage");
             _itemImage = Root.Q("item-image");
+            // заглушка «товар не на стойке»: вместо большой пустой картинки — тихая надпись и кнопка склада
+            _itemEmpty = Ui.El("item-empty");
+            _itemEmptyIcon = Ui.El("item-empty__icon");
+            _itemEmpty.Add(_itemEmptyIcon);
+            _itemEmptyTitle = Ui.Text("", "item-empty__title");
+            _itemEmpty.Add(_itemEmptyTitle);
+            _itemEmptyButton = new Button(ToggleWarehouse) { text = "На склад · W" };
+            _itemEmptyButton.AddToClassList("btn");
+            _itemEmptyButton.AddToClassList("item-empty__btn");
+            _itemEmpty.Add(_itemEmptyButton);
+            _itemEmpty.pickingMode = PickingMode.Position;
+            _itemStage.Add(_itemEmpty);
+            Ui.Show(_itemEmpty, false);
             _itemOverlays = Root.Q("item-overlays");
             _itemZones = Root.Q("item-zones");
             _itemCaption = Root.Q<Label>("item-caption");
@@ -92,10 +112,9 @@ namespace Polka.UI
             _managerButton.Add(Ui.Text("☎", "decision__icon"));
             var mcol = Ui.El();
             mcol.Add(Ui.Text("Управляющая", "decision__title"));
-            mcol.Add(Ui.Text("Клавиша M · 4 мин", "decision__key"));
+            _managerBadge = Ui.Text("M · 4 мин · осталось 2", "decision__key");
+            mcol.Add(_managerBadge);
             _managerButton.Add(mcol);
-            _managerBadge = Ui.Text("2", "decision__badge");
-            _managerButton.Add(_managerBadge);
             _managerButton.RegisterCallback<ClickEvent>(_ => ToolManager());
             _decisions.Add(_managerButton);
 
@@ -144,9 +163,7 @@ namespace Polka.UI
         {
             if (_sim.Active == null)
             {
-                bool queue = _sim.Queue.Count > 0;
-                _emptyTitle.text = queue ? $"{_sim.Queue[0].Client.Name} ждёт у стойки" : "У стойки никого";
-                _emptyHint.text = queue ? "Q — отсканировать QR с телефона клиента" : "Клиенты подойдут по расписанию";
+                RefreshEmptyCounter();
             }
             _camTimer -= dt;
             if (_camTimer <= 0)
@@ -156,9 +173,19 @@ namespace Polka.UI
                 if (_sim.Location == PlayerLocation.Warehouse) CameraMonitor.Build(_camWarehouse, _sim, compact: false);
                 RefreshDecisions();
                 RefreshTools();
+                RefreshMentor();
                 if (_sim.Active != null && _sim.InFitting(_sim.Active))
                     _fittingText.text = $"{_sim.Active.Client.Name} в примерочной · ~{Mathf.CeilToInt(_sim.FittingRemaining(_sim.Active))} c";
             }
+        }
+
+        private void RefreshEmptyCounter()
+        {
+            bool queue = _sim.Queue.Count > 0;
+            _emptyTitle.text = queue ? $"{_sim.Queue[0].Client.Name} подходит к стойке" : _skipping ? "Ждём клиента…" : "Клиентов пока нет";
+            _emptyHint.text = queue ? "Q — отсканировать QR с телефона" : "";
+            Ui.Show(_emptyHint, queue);
+            Ui.Show(_skipButton, !queue && !_skipping);
         }
 
         private CaseState _lastCounterCase;
@@ -175,9 +202,7 @@ namespace Polka.UI
             Ui.Show(_portrait, cs != null && !fitting);
             if (cs == null)
             {
-                bool queue = _sim.Queue.Count > 0;
-                _emptyTitle.text = queue ? $"{_sim.Queue[0].Client.Name} ждёт у стойки" : "У стойки никого";
-                _emptyHint.text = queue ? "Q — отсканировать QR с телефона клиента" : "Клиенты подойдут по расписанию";
+                RefreshEmptyCounter();
             }
             if (cs != null && (_selectedItem == null || cs.Items.All(i => i.ItemId != _selectedItem)))
                 _selectedItem = cs.Items[0].ItemId;
@@ -238,11 +263,19 @@ namespace Polka.UI
             bool onCounter = sel.Status != ItemStatus.InWarehouse && sel.Status != ItemStatus.InFitting;
             if (!onCounter)
             {
-                string why = sel.Status == ItemStatus.InFitting ? "Товар в примерочной — вне камер" : $"Товар на складе — ячейка {cs.Client.Cell} (W)";
-                Art.Apply(_itemImage, null, why);
+                bool inFitting = sel.Status == ItemStatus.InFitting;
+                Ui.Show(_itemImage, false);
+                Ui.Show(_itemEmpty, true);
+                _itemEmptyTitle.text = inFitting ? "Товар у клиента в примерочной" : $"Товар ещё на складе · ячейка {cs.Client.Cell}";
+                string icon = inFitting ? null : "UI/icons/warehouse";
+                _itemEmptyIcon.style.backgroundImage = icon != null && Art.Exists(icon) ? new StyleBackground(Art.Load(icon)) : new StyleBackground();
+                Ui.Show(_itemEmptyIcon, !inFitting);
+                Ui.Show(_itemEmptyButton, !inFitting);
                 _itemCaption.text = it.Name;
                 return;
             }
+            Ui.Show(_itemImage, true);
+            Ui.Show(_itemEmpty, false);
 
             // При выдаче сотрудник товар не вскрывает (2.3): пока клиент не вскрыл, на стойке лежит пакет.
             bool sealedBag = cs.IsPickup && !sel.OpenedAtCounter && !sel.OpenedOffCamera;
@@ -265,7 +298,8 @@ namespace Polka.UI
                 var rect = new Rect(f.Zone[0] * ImgW / SrcW, f.Zone[1] * ImgH / SrcH, f.Zone[2] * ImgW / SrcW, f.Zone[3] * ImgH / SrcH);
 
                 // слой признака: картинка-оверлей, иначе векторный рисунок
-                bool show = found || f.Reveal == RevealKind.Visible;
+                bool claimed = !found && _sim.IsClaimed(cs, f);
+                bool show = found || claimed || f.Reveal == RevealKind.Visible;
                 if (show)
                 {
                     if (!string.IsNullOrEmpty(f.Overlay) && Art.Exists(f.Overlay))
@@ -285,16 +319,22 @@ namespace Polka.UI
                     zone.AddToClassList("feature-mark--found");
                     zone.Add(Ui.Text("✓ " + (f.Label ?? f.Id), "feature-mark__label"));
                 }
+                else if (claimed)
+                {
+                    zone.AddToClassList("feature-mark--claimed");
+                    zone.Add(Ui.Text("? Клиент показывает сюда — проверьте лупой (E)", "feature-mark__label"));
+                }
                 else if (f.Reveal == RevealKind.Visible) zone.AddToClassList("feature-mark--visible");
                 var fid = f.Id; var iid = it.Id; var reveal = f.Reveal;
-                zone.RegisterCallback<PointerEnterEvent>(_ => { if (_mode == ToolMode.Loupe && reveal == RevealKind.Loupe && !cs.Found(iid, fid)) zone.AddToClassList("feature-mark--hover"); });
+                bool needsLoupe = reveal == RevealKind.Loupe || claimed;
+                zone.RegisterCallback<PointerEnterEvent>(_ => { if (_mode == ToolMode.Loupe && needsLoupe && !cs.Found(iid, fid)) zone.AddToClassList("feature-mark--hover"); });
                 zone.RegisterCallback<PointerLeaveEvent>(_ => zone.RemoveFromClassList("feature-mark--hover"));
                 zone.RegisterCallback<ClickEvent>(e =>
                 {
                     if (_mode == ToolMode.Compare) return; // обрабатывает клик по сцене
                     e.StopPropagation();
                     if (_sim.RevealFeature(iid, fid)) { Log(cs, "Найдено: " + (f.Label ?? fid), "found"); _audio.Play(AudioSignals.Sound.Ok); RefreshDesk(); }
-                    else if (reveal == RevealKind.Loupe && _mode != ToolMode.Loupe) ShowNotice("Включите лупу (E), чтобы рассмотреть детали");
+                    else if (needsLoupe && _mode != ToolMode.Loupe) ShowNotice("Включите лупу (E), чтобы рассмотреть детали");
                 });
                 _itemZones.Add(zone);
             }
@@ -398,7 +438,7 @@ namespace Polka.UI
                 kv.Value.EnableInClassList("decision--disabled", blocker != null);
                 kv.Value.tooltip = blocker ?? "";
             }
-            _managerBadge.text = _sim.ManagerCallsLeft.ToString();
+            _managerBadge.text = $"M · 4 мин · осталось {_sim.ManagerCallsLeft}";
             _managerButton.EnableInClassList("decision--disabled", _sim.ManagerCallsLeft <= 0 || _sim.Active == null);
         }
 
@@ -410,6 +450,7 @@ namespace Polka.UI
             bool caseAtCounter = _sim.Active != null && !_sim.InFitting(_sim.Active);
             foreach (var id in new[] { "loupe", "scale", "camera", "compare" })
                 _toolButtons[id].EnableInClassList("tool--disabled", !caseAtCounter);
+            _toolButtons["scanner"].EnableInClassList("tool--attention", _sim.Active == null && _sim.Queue.Count > 0 && _sim.Location == PlayerLocation.Counter);
             Ui.Show(_toolMode, _mode != ToolMode.None);
             _toolMode.text = _mode == ToolMode.Loupe ? "Лупа: наведите на товар" : _mode == ToolMode.Compare ? "Сверка: поле карточки → товар" : "";
             Ui.Show(_lens, _mode == ToolMode.Loupe);

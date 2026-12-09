@@ -54,6 +54,12 @@ namespace Polka.UI
             _rating = Root.Q<Label>("hud-rating");
             _ratingGoal = Root.Q<Label>("hud-rating-goal");
             _queue = Root.Q<Label>("hud-queue");
+            // скорость времени: клик по часам или Z
+            _speedLabel = Ui.Text("×1", "hud-speed");
+            _clock.parent.Add(_speedLabel);
+            _clock.parent.AddToClassList("hud-chip--button");
+            _clock.parent.tooltip = "Скорость времени: клик или Z";
+            _clock.parent.RegisterCallback<ClickEvent>(_ => CycleSpeed());
             _notice = Root.Q<Label>("notice");
             BuildCounter();
             BuildWarehouse();
@@ -107,7 +113,9 @@ namespace Polka.UI
                 if (_endTimer < 0) _onEnd();
                 return;
             }
-            _sim.Tick(dt);
+            // перемотка: до прихода клиента ×20, иначе выбранная скорость (Z)
+            if (_skipping && (_sim.Queue.Count > 0 || _sim.Active != null || _sim.Ended)) _skipping = false;
+            _sim.Tick(dt * (_skipping ? SkipSpeed : _speed));
             HandleHotkeys();
             if (_noticeTimer > 0) { _noticeTimer -= dt; if (_noticeTimer <= 0) Ui.Show(_notice, false); }
             if (_farewellTimer > 0) { _farewellTimer -= dt; if (_farewellTimer <= 0) _farewellCase = null; }
@@ -134,6 +142,8 @@ namespace Polka.UI
         {
             var goals = _sim.Shift.Goals;
             _clock.text = _sim.ClockText;
+            _speedLabel.text = _skipping ? "⏩" : $"×{_speed:0}";
+            _speedLabel.EnableInClassList("hud-speed--fast", _skipping || _speed > 1f);
             _money.text = Ui.Money(_sim.Economy.Money);
             bool moneyOk = _sim.Economy.Money >= goals.Money;
             _moneyGoal.text = $"цель ≥ {Ui.Money(goals.Money)} {(moneyOk ? "✓" : "✗")}";
@@ -164,7 +174,7 @@ namespace Polka.UI
             _tabFills.Clear();
             if (_sim.OpenCases.Count == 0)
             {
-                _tabs.Add(Ui.Text(_sim.Queue.Count > 0 ? "Нет открытых дел — нажмите Q, чтобы отсканировать QR клиента" : "Нет открытых дел", "case-tabs__empty"));
+                _tabs.Add(Ui.Text("Нет открытых дел", "case-tabs__empty"));
                 return;
             }
             foreach (var cs in _sim.OpenCases)
@@ -200,13 +210,39 @@ namespace Polka.UI
             else if (text.StartsWith("Ошибка")) _audio.Play(AudioSignals.Sound.Error);
         }
 
+        // ================= Скорость времени =================
+
+        private const float SkipSpeed = 20f;
+        private static readonly float[] Speeds = { 1f, 2f, 4f };
+        private float _speed = 1f;
+        private bool _skipping;
+        private Label _speedLabel;
+
+        /// <summary>У стойки и в очереди пусто — можно перемотать до следующего клиента.</summary>
+        private bool CanSkip => _sim != null && !_sim.Ended && _sim.Active == null && _sim.Queue.Count == 0
+                                && _sim.Location == PlayerLocation.Counter && !OverlayOpen;
+
+        private void CycleSpeed()
+        {
+            int i = System.Array.IndexOf(Speeds, _speed);
+            _speed = Speeds[(i + 1) % Speeds.Length];
+            ShowNotice(_speed > 1f ? $"Время идёт быстрее: ×{_speed:0}  (Z — сменить)" : "Обычная скорость времени");
+        }
+
+        private void StartSkip()
+        {
+            if (!CanSkip) return;
+            _skipping = true;
+            RefreshCounter();
+        }
+
         private int _popupCount;
 
         private void ShowMoneyPopup(int delta, string caption)
         {
             var p = Ui.Text($"{Ui.SignedMoney(delta)}  {caption}", "money-popup " + (delta >= 0 ? "money-popup--plus" : "money-popup--minus"));
             int slot = _popupCount++ % 3;
-            p.style.top = slot * 34;
+            p.style.top = slot * 40;
             _popups.Add(p);
             p.schedule.Execute(() => { p.style.translate = new Translate(0, -24); p.style.opacity = 0; }).StartingIn(1400);
             p.schedule.Execute(() => p.RemoveFromHierarchy()).StartingIn(3200);
@@ -348,7 +384,13 @@ namespace Polka.UI
             if (kb.wKey.wasPressedThisFrame) ToggleWarehouse();
             if (kb.tabKey.wasPressedThisFrame) _sim.NextTab();
             if (kb.fKey.wasPressedThisFrame) OpenRulebook();
-            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) AdvanceDialogue();
+            if (kb.zKey.wasPressedThisFrame) CycleSpeed();
+            if (kb.hKey.wasPressedThisFrame) ToggleMentor();
+            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
+            {
+                if (CanSkip) StartSkip();
+                else AdvanceDialogue();
+            }
 
             if (_sim.Location == PlayerLocation.Warehouse)
             {
