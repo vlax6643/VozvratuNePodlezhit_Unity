@@ -392,7 +392,6 @@ namespace Polka.UI
             var ret = CardRow("Возвратность", it.Returnable ? "возвратный" : "возврату не подлежит", null);
             ret.Q<Label>(className: "card-row__value").AddToClassList(it.Returnable ? "verdict-ok" : "verdict-bad");
             if (cs.Client.Kind == CaseKind.Return) CardRow("Получен", $"{cs.Client.DaysSinceReceived} дн. назад (срок 14)", null);
-            if (it.IsExpensive) CardRow("Дорогой товар", "клиент вскрывает у стойки (6.3)", null).Q<Label>(className: "card-row__value").AddToClassList("verdict-bad");
             if (!string.IsNullOrEmpty(it.Note) && cs.Client.Kind == CaseKind.Return && !it.Returnable) _sideCard.Add(Ui.Text(it.Note, "caption"));
             CardRow("Статус", ci.StatusText(TimeUtil.Format, cs.IsPickup), null);
 
@@ -477,7 +476,7 @@ namespace Polka.UI
             if (canAskOpen && options == null)
                 _bubbleOptions.Add(Ui.Btn("«Вскройте, пожалуйста, здесь, у стойки» (1 мин)", "btn bubble__option", AskOpen));
             _bubbleHint.text = options != null ? "выберите ответ"
-                : canAskOpen ? "по желанию; дорогой товар — обязательно (6.3)"
+                : canAskOpen ? "по желанию клиента"
                 : _farewellCase != null && cs != _farewellCase ? "" : "клик / пробел — дальше";
         }
 

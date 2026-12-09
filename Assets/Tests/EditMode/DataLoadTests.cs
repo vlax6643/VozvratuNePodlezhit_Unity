@@ -11,7 +11,7 @@ namespace Polka.Tests
         {
             var db = TestData.LoadFresh();
             Assert.AreEqual(8, db.Shift.Clients.Count, "8 клиентов в смене");
-            Assert.AreEqual(30, db.Rules.Count, "30 пунктов регламента (разделы 0–6, RETURNS_RULES)");
+            Assert.AreEqual(29, db.Rules.Count, "29 пунктов регламента (разделы 0–6; 6.3 убран)");
             Assert.AreEqual(11, db.Mistakes.Count, "11 кодов ошибок");
             Assert.That(db.Items.Count, Is.GreaterThanOrEqualTo(14));
         }

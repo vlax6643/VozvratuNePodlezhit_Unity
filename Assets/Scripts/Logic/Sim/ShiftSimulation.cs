@@ -422,7 +422,6 @@ namespace Polka.Sim
             if (!ci.OpenedAtCounter)
             {
                 ci.OpenedOffCamera = true; // вскроет в примерочной, вне камер
-                if (Db.Item(f.Item).Features.Any(x => x.Defect)) cs.DefectMissed = true; // 2.4 не предложено
             }
             _fittingLeft[cs] = f.DurationSec;
             FittingStarted?.Invoke(cs, f.Item);

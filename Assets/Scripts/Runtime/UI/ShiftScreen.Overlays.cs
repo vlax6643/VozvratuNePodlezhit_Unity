@@ -109,9 +109,9 @@ namespace Polka.UI
             var blocker = _sim.DecisionBlocker(d);
             if (blocker != null) { ShowNotice(blocker); _audio.Play(AudioSignals.Sound.Error); return; }
             var cs = _sim.Active;
-            if (_runners.TryGetValue(cs, out var r) && r.CurrentOptions != null)
+            if (_runners.TryGetValue(cs, out var r) && (r.CurrentOptions != null || r.IsRunning))
             {
-                ShowNotice("Сначала ответьте клиенту");
+                ShowNotice(r.CurrentOptions != null ? "Сначала ответьте клиенту" : "Клиент ещё говорит — дослушайте (Пробел)");
                 return;
             }
 

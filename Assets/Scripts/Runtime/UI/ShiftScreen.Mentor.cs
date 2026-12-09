@@ -64,7 +64,7 @@ namespace Polka.UI
             if (_runners.TryGetValue(cs, out var r) && r.CurrentOptions != null)
             {
                 if (cs.IsPickup && cs.Client.Fitting != null && !cs.AnyFittingHappened && cs.Items.Any(i => !i.OpenedAtCounter))
-                    return "Хочет сразу в примерочную. Помни: примерочную камеры не видят. Пусть сначала вскроет у стойки.";
+                    return "Хочет в примерочную. Примерочную камеры не видят: если там найдёт брак, оформить его уже не сможем. Можно предложить вскрыть у стойки.";
                 return "Клиент ждёт ответа — выбери реплику в облаке.";
             }
             if (_sim.InFitting(cs)) return "Клиент в примерочной, терпение на паузе. Можно заняться другим делом (Tab) или подождать.";
@@ -84,8 +84,6 @@ namespace Polka.UI
                     return "Брак нашли у стойки, при камере. Оформляй «Возврат: брак» (4) и выбери пункт регламента.";
                 if (items.Any(x => x.ci.WasInFitting && !x.ci.RecheckedAfterFitting))
                     return "Вернулся из примерочной — сканируй пакет вернувшейся вещи ещё раз (Q) и осмотри её.";
-                if (items.Any(x => x.it.IsExpensive && !x.ci.OpenedAtCounter))
-                    return "Дорогая вещь. Попроси вскрыть здесь, у стойки — кнопка в облаке клиента (6.3).";
                 return "Всё готово. Принимай решение внизу: для брака и отказа понадобится пункт регламента.";
             }
 

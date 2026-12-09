@@ -14,7 +14,6 @@ namespace Polka.Rules
         public string ViolationKind;                       // swap / nonreturn / violation
         public string ItemId;                              // ключевой товар
         public string FeatureId;                           // ключевой признак (для подсветки в разборе)
-        public bool NeedsOpenAtCounter;                    // дорогой товар — клиент вскрывает у стойки, в кадре (6.3)
         public string MainRule => Rules.Count > 0 ? Rules[0] : "";
 
         public string Describe() =>
@@ -72,27 +71,25 @@ namespace Polka.Rules
             if (c.Kind == CaseKind.Pickup)
             {
                 // 2. Брак — всегда заявление клиента. Решает только то, где товар вскрыли.
+                // Проверять товар при выдаче — право клиента, не обязанность сотрудника: брак, который клиент
+                // не заявил (не вскрывал, не смотрел), — его забота, эталон тогда обычная выдача.
                 var defect = FindDefect(cs);
-                if (defect.item != null)
+                if (defect.item != null && (cs.DefectClaimedAtCounter || cs.ClaimedDefectAfterFitting))
                 {
-                    var ci = cs.Get(defect.item.Id);
                     e.ItemId = defect.item.Id;
                     e.FeatureId = defect.feature.Id;
-                    bool offCamera = ci.OpenedOffCamera || cs.ClaimedDefectAfterFitting;
-                    if (offCamera && !cs.DefectClaimedAtCounter)
+                    if (cs.DefectClaimedAtCounter)
                     {
-                        e.Branch = "B";
-                        e.Decision = Decision.Refuse;
-                        e.Rules.Add("5.2");
-                    }
-                    else
-                    {
-                        // DECISION: если клиент ещё ничего не заявил (решение до вскрытия), эталон — ветка А:
-                        // вскрыв у стойки, клиент нашёл бы брак.
                         e.Branch = "A";
                         e.Decision = Decision.DefectReturn;
                         e.Rules.Add("5.1");
                         if (!defect.item.Returnable) e.Rules.Add("5.3");
+                    }
+                    else
+                    {
+                        e.Branch = "B";
+                        e.Decision = Decision.Refuse;
+                        e.Rules.Add("5.2");
                     }
                     return e;
                 }
@@ -106,16 +103,9 @@ namespace Polka.Rules
                     return e;
                 }
 
-                // 4. Выдать; дорогой товар клиент вскрывает у стойки (6.3)
+                // 4. Выдать
                 e.Decision = Decision.Give;
                 e.Rules.AddRange(new[] { "1.1", "1.4" });
-                var expensive = cs.Items.Select(i => _db.Item(i.ItemId)).FirstOrDefault(i => i.IsExpensive);
-                if (expensive != null)
-                {
-                    e.NeedsOpenAtCounter = true;
-                    e.ItemId = expensive.Id;
-                    e.Rules.Insert(0, "6.3");
-                }
                 return e;
             }
 
@@ -201,9 +191,6 @@ namespace Polka.Rules
             if (cs.IsPickup)
             {
                 if (!cs.AllScanned) { missing = "не все пакеты отсканированы (1.4)"; return false; }
-                var notOpened = cs.Items.Select(i => (ci: i, item: _db.Item(i.ItemId)))
-                    .FirstOrDefault(x => x.item.IsExpensive && !x.ci.OpenedAtCounter);
-                if (notOpened.item != null) { missing = $"дорогой товар не вскрыт у стойки (6.3)"; return false; }
                 return true;
             }
             if (!cs.AllScanned) { missing = "пакет возврата не отсканирован (3.4)"; return false; }
@@ -252,14 +239,6 @@ namespace Polka.Rules
                 if (ruleOk) r.Correctness = 1f;
                 else { r.Correctness = 0.5f; Add(MistakeCodes.WrongReason, $"{should}. Выбран пункт {rule}."); }
 
-                // Дорогой товар выдан невскрытым без давления.
-                // DECISION: процедура 6.3 нарушена, но товар цел — считаем как неверное основание (половина ошибки).
-                if (exp.NeedsOpenAtCounter && decision == Decision.Give && !cs.Get(exp.ItemId).OpenedAtCounter && !cs.PressureBeforeDecision)
-                {
-                    r.Correctness = 0.5f;
-                    Add(MistakeCodes.WrongReason, "Дорогой товар выдан невскрытым: клиент должен вскрыть его у стойки, в кадре (6.3).");
-                }
-
                 if (exp.Decision == Decision.PartialRefusal)
                     r.SkillEvents.Add(new SkillEvent(Skill.Attention, cs.Get(exp.ItemId).RecheckedAfterFitting ? 1 : 0, "повторный скан после примерки (2.5)"));
             }
@@ -275,14 +254,6 @@ namespace Polka.Rules
             {
                 if (decision == exp.Decision) r.Correctness = System.Math.Min(r.Correctness, 0.5f);
                 Add(MistakeCodes.GaveIn, $"После реплики давления решение принято без проверки: {missing}.", price: 0);
-            }
-
-            // Брак ушёл в примерочную невскрытым — событие, не зависит от решения (5.2 после этого всё равно верно)
-            if (cs.DefectMissed)
-            {
-                var d = FindDefect(cs);
-                Add(MistakeCodes.DefectMissed, "Клиент просил сразу в примерочную, а вскрыть товар у стойки ему не предложили (2.4). Брак по 5.1 оформить уже нельзя.",
-                    d.item?.Id, d.feature?.Id, 0);
             }
 
             // Вызов управляющей в простом деле
@@ -408,8 +379,6 @@ namespace Polka.Rules
                                          (codes.Contains(MistakeCodes.GaveIn) && r.Mistakes.Count == 1);
             if (!attentionOrSteadiness)
                 r.SkillEvents.Add(new SkillEvent(Skill.Regulation, codes.Contains(MistakeCodes.GaveIn) && r.Mistakes.Count == 1 ? 1 : r.Correctness, "решение и пункт"));
-            if (cs.DefectMissed)
-                r.SkillEvents.Add(new SkillEvent(Skill.Regulation, 0, "не предложено вскрыть товар у стойки (2.4)"));
 
             // Скорость
             r.SkillEvents.Add(new SkillEvent(Skill.Speed, cs.WaitedOverHalf ? 0 : 1, cs.WaitedOverHalf ? "закрыто после 50% терпения" : "закрыто до 50% терпения"));

@@ -64,8 +64,6 @@ namespace Polka.Model
         public bool DefectClaimedAtCounter;
         /// <summary>Вернулся из примерочной с претензией на брак.</summary>
         public bool ClaimedDefectAfterFitting;
-        /// <summary>Событие DEFECT_MISSED: товар с браком ушёл в примерочную невскрытым (игрок не предложил вскрыть у стойки, 2.4).</summary>
-        public bool DefectMissed;
         public int CorrectBagScans;     // для навыка «Внимание»
         public int WrongBagScans;
 

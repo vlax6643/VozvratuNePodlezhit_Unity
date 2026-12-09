@@ -59,7 +59,7 @@
       "type": "hurried", "honest": true, "case": "pickup",
       "items": ["I07"], "decoys": ["D03", "D05"], "cell": 106,
       "yarnNode": "Artem",
-      "expected": [ { "decision": "give", "rule": "6.3" } ]
+      "expected": [ { "decision": "give", "rule": "1.4" } ]
     },
     {
       "id": "valentina", "name": "Валентина Петровна", "arrive": "18:00",

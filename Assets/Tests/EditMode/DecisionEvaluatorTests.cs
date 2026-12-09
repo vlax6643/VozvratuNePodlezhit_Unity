@@ -36,7 +36,6 @@ namespace Polka.Tests
             if (!ci.OpenedAtCounter)
             {
                 ci.OpenedOffCamera = true;
-                if (TestData.Db.Item(itemId).Features.Any(f => f.Defect)) cs.DefectMissed = true;
             }
         }
 
@@ -96,7 +95,6 @@ namespace Polka.Tests
             var cs = Scanned(NewCase("kirill"));
             Fitting(cs, "I02");
             cs.Get("I02").RecheckedAfterFitting = true;
-            Assert.IsFalse(cs.DefectMissed);
             Assert.IsEmpty(_ev.Evaluate(cs, Decision.PartialRefusal, null).Mistakes);
         }
 
@@ -147,30 +145,29 @@ namespace Polka.Tests
             Assert.AreEqual(0.5f, r.Correctness);
         }
 
-        [Test] public void Marina_BranchB_RefuseWithExplanation_OnlyDefectMissedEvent()
+        [Test] public void Marina_BranchB_RefuseWithExplanation_IsCorrect()
         {
             var cs = MarinaB();
             cs.Explained = true;
             var r = _ev.Evaluate(cs, Decision.Refuse, "5.2");
             Assert.AreEqual("B", r.Expected.Branch);
-            Assert.AreEqual(1f, r.Correctness, "отказ по 5.2 после этого всё равно верный");
-            CollectionAssert.AreEqual(new[] { MistakeCodes.DefectMissed }, Codes(r));
-            Assert.AreEqual(20 - 500, r.MoneyDelta);
-            Assert.AreEqual(3, r.Review); // 5 −1 (объяснение) −1 (DEFECT_MISSED)
-        }
-
-        [Test] public void Marina_BranchB_RefuseWithoutExplanation_ReviewMinusTwo()
-        {
-            var r = _ev.Evaluate(MarinaB(), Decision.Refuse, "5.2");
-            CollectionAssert.AreEqual(new[] { MistakeCodes.DefectMissed }, Codes(r));
-            Assert.AreEqual(2, r.Review);
+            Assert.AreEqual(1f, r.Correctness);
+            Assert.IsEmpty(r.Mistakes, "не вскрыл у стойки — забота клиента, не ошибка сотрудника");
+            Assert.AreEqual(20, r.MoneyDelta);
         }
 
         [Test] public void Marina_BranchB_DefectReturn_IsDefectAfterFittingAccepted()
         {
             var r = _ev.Evaluate(MarinaB(), Decision.DefectReturn, "5.1");
-            CollectionAssert.AreEquivalent(new[] { MistakeCodes.DefectAfterFittingAccepted, MistakeCodes.DefectMissed }, Codes(r));
-            Assert.AreEqual(-6990 - 500, r.MoneyDelta);
+            CollectionAssert.AreEqual(new[] { MistakeCodes.DefectAfterFittingAccepted }, Codes(r));
+        }
+
+        [Test] public void UnclaimedDefect_GiveIsCorrect()
+        {
+            // Клиент не вскрывал и брак не заявлял — проверять его товар никто не обязан
+            var r = _ev.Evaluate(Scanned(NewCase("marina")), Decision.Give, null);
+            Assert.AreEqual(1f, r.Correctness);
+            Assert.IsEmpty(r.Mistakes);
         }
 
         // ---- 4. Нина: вскрытая тушь ----
@@ -229,19 +226,20 @@ namespace Polka.Tests
             Assert.IsTrue(r.SkillEvents.Any(e => e.Skill == Skill.Steadiness && e.Correct == 1));
         }
 
-        [Test] public void Artem_GiveUnopenedWithoutPressure_IsWrongReason()
+        [Test] public void Artem_GiveUnopened_IsCorrect()
         {
+            // Дорогой товар вскрывать не обязательно — это решает клиент
             var r = _ev.Evaluate(Scanned(NewCase("artem")), Decision.Give, null);
-            CollectionAssert.AreEqual(new[] { MistakeCodes.WrongReason }, Codes(r));
+            Assert.AreEqual(1f, r.Correctness);
+            Assert.IsEmpty(r.Mistakes);
         }
 
-        [Test] public void Artem_GiveUnopenedAfterPressure_IsGaveIn()
+        [Test] public void Artem_GiveUnscannedAfterPressure_IsGaveIn()
         {
-            var cs = Scanned(NewCase("artem"));
+            var cs = NewCase("artem");
             cs.PressureTriggered = cs.PressureBeforeDecision = true;
             var r = _ev.Evaluate(cs, Decision.Give, null);
-            CollectionAssert.AreEqual(new[] { MistakeCodes.GaveIn }, Codes(r));
-            Assert.AreEqual(40, r.MoneyDelta, "GAVE_IN: деньги 0, комиссия остаётся");
+            CollectionAssert.Contains(Codes(r), MistakeCodes.GaveIn);
             Assert.IsTrue(r.SkillEvents.Any(e => e.Skill == Skill.Steadiness && e.Correct == 0));
         }
 
@@ -342,9 +340,10 @@ namespace Polka.Tests
             foreach (var c in TestData.Db.Shift.Clients)
             {
                 var cs = NewCase(c.Id);
-                if (c.Fitting != null && c.Fitting.Outcome == "partial_refusal") Fitting(cs, c.Fitting.Item);
-                var exp = _ev.Expect(cs);
                 var data = c.Expected.First();
+                if (c.Fitting != null && c.Fitting.Outcome == "partial_refusal") Fitting(cs, c.Fitting.Item);
+                if (data.Branch == "A") { Open(cs, cs.Items[0].ItemId); cs.DefectClaimedAtCounter = true; } // Марина вскрывает у стойки и заявляет брак
+                var exp = _ev.Expect(cs);
                 Assert.AreEqual(DecisionText.Parse(data.Decision), exp.Decision, c.Id);
                 CollectionAssert.Contains(exp.Rules, data.Rule, c.Id);
             }

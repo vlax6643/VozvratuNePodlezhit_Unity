@@ -11,5 +11,7 @@
 | nina_neutral | `500 330 1018 110 2` |
 | denis_neutral | `510 330 1018 110 2` |
 | artem_neutral | `490 280 1018 110 2` |
+| valentina_neutral | из valentina_master.webp, кроп x 0–640: `350 330 1205 110 2` |
+| master_neutral | из valentina_master.webp, кроп x 636–1254: `210 330 1205 110 2` |
 
 `marina_alt_glasses.webp` — запасной вариант Марины в очках, в игру не поставлен.

@@ -31,12 +31,14 @@ namespace Polka.Tests
             var y = LoadYarn();
             var commands = new List<string>();
             var run = new YarnRunner(y, c => commands.Add(c.Name + (c.Args.Length > 0 ? " " + c.Args[0] : "")));
-            Assert.IsTrue(run.Start("Marina"));
-            Assert.AreEqual("Марина", run.CurrentLine.Speaker);
+            Assert.IsTrue(run.Start("Kirill"));
+            Assert.AreEqual("Кирилл", run.CurrentLine.Speaker);
             run.Advance();
             Assert.IsNotNull(run.CurrentOptions);
             Assert.AreEqual(2, run.CurrentOptions.Options.Count);
-            run.Choose(1); // «Да, примерочная там.»
+            run.Choose(1); // «Конечно, примерочная справа.»
+            Assert.AreEqual("Ага.", run.CurrentLine.Text);
+            run.Advance();
             Assert.IsFalse(run.IsRunning);
             CollectionAssert.AreEqual(new[] { "emotion neutral", "go_fitting" }, commands);
         }
@@ -111,7 +113,6 @@ namespace Polka.Tests
             sim.GoToCounter();
             sim.StartFitting(marina);              // ушла мерить с невскрытым пакетом
             Assert.IsTrue(marina.Get("I04").OpenedOffCamera);
-            Assert.IsTrue(marina.DefectMissed, "2.4 не предложено — DEFECT_MISSED");
             float waited = marina.WaitedSec;
             sim.Tick(10);
             Assert.AreEqual(waited, marina.WaitedSec, 1e-4f, "в примерочной терпение на паузе");
