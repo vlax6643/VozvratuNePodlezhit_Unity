@@ -67,7 +67,8 @@ namespace Polka.UI
                     : $"сделано: «{DecisionText.Title(r.Decision)}»" + (string.IsNullOrEmpty(r.Rule) ? "" : $", п. {r.Rule}");
                 main.Add(Ui.Text($"{did} → нужно: «{r.Expected.Describe()}»", "caption"));
                 var ruleText = db.Rule(r.Expected.MainRule)?.Text;
-                if (!string.IsNullOrEmpty(ruleText)) main.Add(Ui.Text($"Пункт {r.Expected.MainRule}: {ruleText}", "caption"));
+                if (!string.IsNullOrEmpty(ruleText))
+                    main.Add(Ui.Text((DecisionText.NeedsRule(r.Expected.Decision) ? "Пункт" : "Почему: регламент, п.") + $" {r.Expected.MainRule}: {ruleText}", "caption"));
                 // Г.3: какой признак был и каким инструментом его можно было найти
                 var keyItem = r.Expected.ItemId != null ? db.Item(r.Expected.ItemId) : null;
                 if (keyItem != null)

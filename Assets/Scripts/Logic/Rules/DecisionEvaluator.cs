@@ -18,7 +18,8 @@ namespace Polka.Rules
         public string MainRule => Rules.Count > 0 ? Rules[0] : "";
 
         public string Describe() =>
-            DecisionText.Title(Decision) + (Rules.Count > 0 ? $", п. {MainRule}" : "");
+            // пункт регламента выбирают только для брака и отказа; у выдачи и приёма возврата его нет
+            DecisionText.Title(Decision) + (Rules.Count > 0 && DecisionText.NeedsRule(Decision) ? $", п. {MainRule}" : "");
     }
 
     public struct SkillEvent
@@ -447,7 +448,10 @@ namespace Polka.Rules
             var e = Expect(cs);
             var rule = e.Rules.Count > 0 ? _db.Rule(e.MainRule) : null;
             string text = $"Управляющая: тут — «{DecisionText.Title(e.Decision)}»";
-            if (rule != null) text += $", пункт {rule.Id}: {rule.Text.ToLowerInvariant()}";
+            if (rule != null)
+                text += DecisionText.NeedsRule(e.Decision)
+                    ? $", пункт {rule.Id}: {rule.Text.ToLowerInvariant()}"
+                    : $". Основание — п. {rule.Id}: {rule.Text.ToLowerInvariant()}";
             return text + ".";
         }
     }
