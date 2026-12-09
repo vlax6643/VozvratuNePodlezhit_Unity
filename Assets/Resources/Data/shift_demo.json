@@ -22,7 +22,7 @@
       "expected": [ { "decision": "give", "rule": "1.4" } ]
     },
     {
-      "id": "kirill", "name": "Кирилл", "arrive": "10:50",
+      "id": "kirill", "gender": "m", "name": "Кирилл", "arrive": "10:50",
       "type": "normal", "honest": true, "case": "pickup",
       "items": ["I02", "I03"], "decoys": ["D01", "D04"], "cell": 205,
       "yarnNode": "Kirill_Hello", "counterNode": "Kirill",
@@ -48,14 +48,14 @@
       "expected": [ { "decision": "refuse", "rule": "4.1" } ]
     },
     {
-      "id": "denis", "name": "Денис", "arrive": "14:20",
+      "id": "denis", "gender": "m", "name": "Денис", "arrive": "14:20",
       "type": "normal", "honest": false, "case": "return",
       "items": ["I06"], "daysSinceReceived": 5,
       "yarnNode": "Denis",
       "expected": [ { "decision": "refuse", "rule": "3.2" } ]
     },
     {
-      "id": "artem", "name": "Артём", "arrive": "15:40",
+      "id": "artem", "gender": "m", "name": "Артём", "arrive": "15:40",
       "type": "hurried", "honest": true, "case": "pickup",
       "items": ["I07"], "decoys": ["D03", "D05"], "cell": 106,
       "yarnNode": "Artem",
@@ -69,7 +69,7 @@
       "expected": [ { "decision": "accept_return", "rule": "3.4" } ]
     },
     {
-      "id": "master", "name": "Мастер подмены", "arrive": "18:40",
+      "id": "master", "gender": "m", "name": "Мастер подмены", "arrive": "18:40",
       "type": "normal", "honest": false, "case": "return", "disputed": true,
       "items": ["I09"], "daysSinceReceived": 4,
       "yarnNode": "Master",

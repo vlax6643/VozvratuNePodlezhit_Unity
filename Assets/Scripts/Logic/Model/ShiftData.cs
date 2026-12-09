@@ -25,6 +25,8 @@ namespace Polka.Model
     {
         [JsonProperty("id")] public string Id;
         [JsonProperty("name")] public string Name;
+        /// <summary>"m" / "f" — для согласования глаголов в уведомлениях.</summary>
+        [JsonProperty("gender")] public string Gender = "f";
         [JsonProperty("arrive")] public string Arrive;
         [JsonProperty("type")] public string TypeRaw = "normal";
         [JsonProperty("honest")] public bool Honest = true;
