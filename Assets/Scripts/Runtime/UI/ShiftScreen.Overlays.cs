@@ -111,11 +111,11 @@ namespace Polka.UI
             var blocker = _sim.DecisionBlocker(d);
             if (blocker != null) { ShowNotice(blocker); _audio.Play(AudioSignals.Sound.Error); return; }
             var cs = _sim.Active;
-            if (_runners.TryGetValue(cs, out var r) && (r.CurrentOptions != null || r.IsRunning))
-            {
-                ShowNotice(r.CurrentOptions != null ? "Сначала ответьте клиенту" : "Клиент ещё говорит — дослушайте (Пробел)");
-                return;
-            }
+            // Решение не ждёт конца реплики. Но если за ней вопрос или клиент уходит мерить — сначала это
+            FinishLines(cs);
+            if (NeedsAnswer) return;
+            blocker = _sim.DecisionBlocker(d);
+            if (blocker != null) { ShowNotice(blocker); return; }
 
             if (!DecisionText.NeedsRule(d)) { Finish(d, null, false); return; }
 

@@ -70,8 +70,8 @@ namespace Polka.UI
             if (_sim.InFitting(cs)) return "Клиент в примерочной, терпение на паузе. Можно заняться другим делом (Tab) или подождать.";
 
             // Проверки можно делать и под разговор, а вот к решению зовём, только когда клиент договорил
-            bool talking = r != null && r.IsRunning;
-            const string listen = "Клиент ещё говорит — дослушай (Пробел), потом решай.";
+            bool talking = r != null && r.IsRunning && r.NodeTitle?.EndsWith("_Pressure") != true;
+            const string listen = "Клиент говорит — послушай, чего он хочет.";
 
             var items = cs.Items.Select(i => (ci: i, it: _session.Db.Item(i.ItemId))).ToList();
             if (cs.IsPickup)

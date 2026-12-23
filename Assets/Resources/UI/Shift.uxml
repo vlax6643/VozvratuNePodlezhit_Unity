@@ -29,11 +29,10 @@
             </ui:VisualElement>
 
             <!-- облако реплики -->
-            <ui:VisualElement name="bubble" class="bubble card hidden">
+            <ui:VisualElement name="bubble" class="bubble hidden" picking-mode="Ignore">
+                <ui:VisualElement class="bubble__tail" picking-mode="Ignore" />
                 <ui:Label name="bubble-speaker" text="" class="caption bold accent-text" />
                 <ui:Label name="bubble-text" text="" class="body bubble__text" />
-                <ui:VisualElement name="bubble-options" class="bubble__options" />
-                <ui:Label name="bubble-hint" text="клик — дальше" class="caption bubble__hint" />
             </ui:VisualElement>
 
             <!-- стойка с товаром -->

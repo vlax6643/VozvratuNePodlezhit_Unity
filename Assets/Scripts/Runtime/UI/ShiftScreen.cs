@@ -65,6 +65,7 @@ namespace Polka.UI
             BuildWarehouse();
             BuildOverlays();
             BuildReview();
+            BuildTalk();
         }
 
         public ShiftSimulation Sim => _sim;
@@ -78,6 +79,7 @@ namespace Polka.UI
             _farewellCase = null; _scannerCase = null; _endTimer = -1f;
             Ui.Show(_fade, false);
             Ui.Show(_review, false);
+            ResetTalk();
             Ui.Show(_counter, true);
             Ui.Show(_warehouse, false);
             CloseOverlay();
@@ -123,9 +125,10 @@ namespace Polka.UI
             }
             // перемотка: до прихода клиента ×20, иначе выбранная скорость (Z)
             if (_skipping && (_sim.Queue.Count > 0 || _sim.Active != null || _sim.Ended)) _skipping = false;
-            _sim.Tick(dt * (_skipping ? SkipSpeed : _speed));
+            if (!NeedsAnswer) _sim.Tick(dt * (_skipping ? SkipSpeed : _speed)); // пока клиент ждёт ответа, время стоит
             HandleHotkeys();
             TickSearchFocus();
+            TickDialogue(dt);
             if (_noticeTimer > 0) { _noticeTimer -= dt; if (_noticeTimer <= 0) Ui.Show(_notice, false); }
             if (_reviewTimer > 0) { _reviewTimer -= dt; if (_reviewTimer <= 0) Ui.Show(_review, false); }
             if (_farewellTimer > 0) { _farewellTimer -= dt; if (_farewellTimer <= 0) _farewellCase = null; }
@@ -246,6 +249,7 @@ namespace Polka.UI
         {
             if (!CanSkip) return;
             _skipping = true;
+            _farewellCase = null;
             RefreshCounter();
         }
 
@@ -271,7 +275,7 @@ namespace Polka.UI
             _review.pickingMode = PickingMode.Ignore;
             _review.Add(_reviewStars = Ui.Text("", "review__stars"));
             _review.Add(_reviewText = Ui.Text("", "review__text"));
-            _fade.parent.Insert(_fade.parent.IndexOf(_fade), _review);
+            _notice.parent.Insert(_notice.parent.IndexOf(_notice), _review);
         }
 
         /// <summary>Отзыв клиента после закрытия дела: сколько звёзд и за что сняты — отсюда складывается рейтинг.</summary>
@@ -380,6 +384,12 @@ namespace Polka.UI
         {
             if (runner.CurrentLine != null)
                 Log(cs, (runner.CurrentLine.Speaker == "Вы" ? "Вы: " : "«") + runner.CurrentLine.Text + (runner.CurrentLine.Speaker == "Вы" ? "" : "»"));
+            if (runner.OptionsNext)
+            {
+                // вопрос показываем сразу вместе с ответами, отдельного «дальше» не нужно
+                _question[cs] = runner.CurrentLine;
+                runner.Advance();
+            }
             // ушёл в примерочную — поторопить у стойки уже некому, терпение на паузе
             if (_sim.InFitting(cs) && _pendingNodes.TryGetValue(cs, out var waiting) && waiting.Count > 0)
                 _pendingNodes[cs] = new Queue<string>(waiting.Where(n => !n.EndsWith("_Pressure")));
@@ -425,6 +435,13 @@ namespace Polka.UI
                 if (kb.fKey.wasPressedThisFrame && _overlayKind == OverlayKind.Rulebook) CloseOverlay();
                 return;
             }
+            if (NeedsAnswer)
+            {
+                // обязательный ответ: доступны только варианты и справочник
+                if (kb.fKey.wasPressedThisFrame) { OpenRulebook(); return; }
+                HandleAnswerKeys(kb);
+                return;
+            }
             if (kb.wKey.wasPressedThisFrame) ToggleWarehouse();
             if (kb.tabKey.wasPressedThisFrame) _sim.NextTab();
             if (kb.fKey.wasPressedThisFrame) OpenRulebook();
@@ -447,19 +464,19 @@ namespace Polka.UI
             if (kb.tKey.wasPressedThisFrame) ToolCamera();
             if (kb.cKey.wasPressedThisFrame) ToolCompare();
             if (kb.mKey.wasPressedThisFrame) ToolManager();
-            // Пока клиент ждёт ответа, цифры выбирают реплику, а не решение
-            if (_sim.Active != null && _runners.TryGetValue(_sim.Active, out var runner) && runner.CurrentOptions != null)
-            {
-                var digits = new[] { (kb.digit1Key, kb.numpad1Key), (kb.digit2Key, kb.numpad2Key), (kb.digit3Key, kb.numpad3Key), (kb.digit4Key, kb.numpad4Key) };
-                for (int i = 0; i < digits.Length && i < runner.CurrentOptions.Options.Count; i++)
-                    if (digits[i].Item1.wasPressedThisFrame || digits[i].Item2.wasPressedThisFrame) { ChooseOption(i); break; }
-                return;
-            }
             if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) OnDecision(Decision.Give);
             if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) OnDecision(Decision.PartialRefusal);
             if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) OnDecision(Decision.AcceptReturn);
             if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) OnDecision(Decision.DefectReturn);
             if (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame) OnDecision(Decision.Refuse);
+        }
+
+        private void HandleAnswerKeys(Keyboard kb)
+        {
+            int count = _runners[_sim.Active].CurrentOptions.Options.Count;
+            var digits = new[] { (kb.digit1Key, kb.numpad1Key), (kb.digit2Key, kb.numpad2Key), (kb.digit3Key, kb.numpad3Key), (kb.digit4Key, kb.numpad4Key) };
+            for (int i = 0; i < digits.Length && i < count; i++)
+                if (digits[i].Item1.wasPressedThisFrame || digits[i].Item2.wasPressedThisFrame) { ChooseOption(i); break; }
         }
 
         private void ToggleWarehouse()

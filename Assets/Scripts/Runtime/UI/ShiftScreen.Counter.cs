@@ -14,10 +14,10 @@ namespace Polka.UI
     {
         private const float ImgW = 554f, ImgH = 396f, SrcW = 700f, SrcH = 500f;
 
-        private VisualElement _tools, _portrait, _bubble, _bubbleOptions, _fittingSign, _emptyCounter, _patienceBox;
+        private VisualElement _tools, _portrait, _bubble, _fittingSign, _emptyCounter, _patienceBox;
         private VisualElement _patienceFill, _deskItems, _itemStage, _itemImage, _itemOverlays, _itemZones, _scales;
         private VisualElement _sideCard, _sideLog, _decisions, _camCounter, _lens;
-        private Label _patienceValue, _bubbleSpeaker, _bubbleText, _bubbleHint, _itemCaption, _toolMode;
+        private Label _patienceValue, _bubbleSpeaker, _bubbleText, _itemCaption, _toolMode;
         private Label _scalesValue, _scalesNote, _emptyTitle, _emptyHint, _fittingText, _itemEmptyTitle;
         private Button _skipButton, _itemEmptyButton;
         private VisualElement _itemEmpty, _itemEmptyIcon;
@@ -44,10 +44,8 @@ namespace Polka.UI
             _tools = Root.Q("tools");
             _portrait = Root.Q("portrait");
             _bubble = Root.Q("bubble");
-            _bubbleOptions = Root.Q("bubble-options");
             _bubbleSpeaker = Root.Q<Label>("bubble-speaker");
             _bubbleText = Root.Q<Label>("bubble-text");
-            _bubbleHint = Root.Q<Label>("bubble-hint");
             _fittingSign = Root.Q("fitting-sign");
             _fittingText = Root.Q<Label>("fitting-text");
             _emptyCounter = Root.Q("empty-counter");
@@ -77,6 +75,8 @@ namespace Polka.UI
             _itemEmpty.pickingMode = PickingMode.Position;
             _itemStage.Add(_itemEmpty);
             Ui.Show(_itemEmpty, false);
+            _askOpenButton = Ui.Btn("Попросить вскрыть здесь, у стойки (1 мин)", "btn item-ask-open hidden", AskOpen);
+            _itemStage.Add(_askOpenButton);
             _itemOverlays = Root.Q("item-overlays");
             _itemZones = Root.Q("item-zones");
             _itemCaption = Root.Q<Label>("item-caption");
@@ -93,7 +93,6 @@ namespace Polka.UI
 
             _tabCard.clicked += () => { _showLog = false; RefreshSide(); };
             _tabLog.clicked += () => { _showLog = true; RefreshSide(); };
-            _bubble.RegisterCallback<ClickEvent>(_ => AdvanceDialogue());
 
             AddTool("scanner", "QR", "Сканер", "Q", ToolScanner, "UI/icons/scanner");
             AddTool("warehouse", "▦", "Склад", "W", ToggleWarehouse, "UI/icons/warehouse");
@@ -181,6 +180,10 @@ namespace Polka.UI
 
         private void RefreshEmptyCounter()
         {
+            // пока клиент прощается, он ещё у стойки — облако не висит в пустоте
+            bool farewell = _farewellCase != null;
+            Ui.Show(_portrait, farewell);
+            Ui.Show(_emptyCounter, !farewell);
             bool queue = _sim.Queue.Count > 0;
             _emptyTitle.text = queue ? $"{_sim.Queue[0].Client.Name} подходит к стойке" : _skipping ? "Ждём клиента…" : "Клиентов пока нет";
             _emptyHint.text = queue ? "Q — отсканировать QR с телефона" : "";
@@ -198,7 +201,8 @@ namespace Polka.UI
             bool fitting = cs != null && _sim.InFitting(cs);
             Ui.Show(_emptyCounter, cs == null);
             Ui.Show(_fittingSign, fitting);
-            Ui.Show(_patienceBox, cs != null);
+            _patienceBox.style.visibility = cs != null ? Visibility.Visible : Visibility.Hidden; // место держим: портрет под шкалой не прыгает
+            _portrait.EnableInClassList("client-portrait--free", cs == null);
             Ui.Show(_portrait, cs != null && !fitting);
             if (cs == null)
             {
@@ -456,57 +460,37 @@ namespace Polka.UI
         }
 
         private string _bubbleKey;
+        private Button _askOpenButton;
 
+        /// <summary>Облако обычной реплики. Вопрос с ответами показывает «наезд» (ShiftScreen.Dialogue.cs).</summary>
         private void RefreshBubble()
         {
             if (_sim == null) return;
             var cs = _sim.Active;
-            YarnRunnerView(cs, out var speaker, out var text, out var options, out bool canAskOpen);
-            bool show = text != null || options != null;
-            // Пересобираем только при смене содержимого: иначе кнопки ответов пересоздаются каждый кадр и клик теряется
-            var key = show + "|" + speaker + "|" + text + "|" + (options == null ? "" : string.Join("¦", options)) + "|" + canAskOpen
-                      + "|" + (_farewellCase != null && cs != _farewellCase);
+            string speaker = null, text = null;
+            bool running = cs != null && _runners.TryGetValue(cs, out var r) && r.IsRunning;
+            if (running)
+            {
+                var line = _runners[cs].CurrentLine;
+                speaker = line?.Speaker; text = line?.Text;
+            }
+            else if (_farewellCase != null)
+            {
+                speaker = cs != null && cs != _farewellCase ? _farewellSpeaker + " · уходит" : _farewellSpeaker;
+                text = _farewellText;
+            }
+            // просьба вскрыть — действие сотрудника, а не слова клиента: кнопка на товаре, а не облако
+            Ui.Show(_askOpenButton, !running && _sim.CanAskOpenAtCounter(cs));
+
+            var key = speaker + "|" + text;
             if (key == _bubbleKey) return;
             _bubbleKey = key;
-            _bubbleOptions.Clear();
-            Ui.Show(_bubble, show);
-            if (!show) return;
+            _bubble.RemoveFromClassList("bubble--in");
+            Ui.Show(_bubble, text != null);
+            if (text == null) return;
             _bubbleSpeaker.text = speaker ?? "";
-            _bubbleText.text = text ?? "";
-            Ui.Show(_bubbleText, !string.IsNullOrEmpty(text));
-            if (options != null)
-                for (int i = 0; i < options.Count; i++)
-                {
-                    int idx = i;
-                    _bubbleOptions.Add(Ui.Btn($"{i + 1}) {options[i]}", "btn bubble__option", () => ChooseOption(idx)));
-                }
-            if (canAskOpen && options == null)
-                _bubbleOptions.Add(Ui.Btn("«Вскройте, пожалуйста, здесь, у стойки» (1 мин)", "btn bubble__option", AskOpen));
-            _bubbleHint.text = options != null ? "клик или клавиша 1–" + options.Count
-                : canAskOpen ? "по желанию клиента"
-                : _farewellCase != null && cs != _farewellCase ? "" : "клик / пробел — дальше";
-        }
-
-        private void YarnRunnerView(CaseState cs, out string speaker, out string text, out List<string> options, out bool canAskOpen)
-        {
-            speaker = null; text = null; options = null; canAskOpen = false;
-            if (cs != null && _runners.TryGetValue(cs, out var r) && r.IsRunning)
-            {
-                if (r.CurrentLine != null) { speaker = r.CurrentLine.Speaker; text = r.CurrentLine.Text; }
-                if (r.CurrentOptions != null) options = r.CurrentOptions.Options.Select(o => o.Text).ToList();
-                return;
-            }
-            if (_farewellCase != null)
-            {
-                speaker = cs != null && cs != _farewellCase ? _farewellSpeaker + " · уходит" : _farewellSpeaker; text = _farewellText;
-                return;
-            }
-            if (cs != null && !_sim.InFitting(cs))
-            {
-                // выдача: товар у клиента на стойке, ещё не вскрыт — можно попросить вскрыть в кадре (2.3, 6.3)
-                canAskOpen = _sim.CanAskOpenAtCounter(cs);
-                if (canAskOpen) { speaker = "Вы"; text = "Пакет у клиента. Вскрывает он сам — лучше у стойки, в кадре."; }
-            }
+            _bubbleText.text = text;
+            _bubble.schedule.Execute(() => _bubble.AddToClassList("bubble--in")).StartingIn(20);
         }
 
         private void AskOpen()

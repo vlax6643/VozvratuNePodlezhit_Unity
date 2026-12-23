@@ -193,6 +193,22 @@ namespace Polka.Dialogue
             NodeTitle = null;
         }
 
+        /// <summary>Сразу за текущей репликой (не считая команд) идёт выбор ответа — то есть это вопрос игроку.</summary>
+        public bool OptionsNext
+        {
+            get
+            {
+                if (CurrentLine == null) return false;
+                foreach (var (list, index) in _stack) // от вершины стека вниз
+                    for (int i = index; i < list.Count; i++)
+                    {
+                        if (list[i] is YarnOptions) return true;
+                        if (list[i] is YarnLine) return false;
+                    }
+                return false;
+            }
+        }
+
         public void Choose(int index)
         {
             if (CurrentOptions == null || index < 0 || index >= CurrentOptions.Options.Count) return;

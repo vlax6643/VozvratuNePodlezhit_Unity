@@ -43,6 +43,25 @@ namespace Polka.Tests
             CollectionAssert.AreEqual(new[] { "emotion neutral", "go_fitting" }, commands);
         }
 
+        [Test] public void Yarn_OptionsNext_MarksOnlyTheQuestionBeforeAnswers()
+        {
+            var y = LoadYarn();
+            var run = new YarnRunner(y, _ => { });
+            run.Start("Kirill");
+            Assert.IsTrue(run.OptionsNext);
+            run.Advance();
+            Assert.IsFalse(run.OptionsNext); // уже выбор, а не реплика
+            run.Choose(0);
+            Assert.IsFalse(run.OptionsNext);
+
+            run.Start("Marina"); // между последней репликой и ответами стоит команда flag
+            Assert.IsFalse(run.OptionsNext);
+            run.Advance();
+            Assert.IsFalse(run.OptionsNext);
+            run.Advance();
+            Assert.IsTrue(run.OptionsNext);
+        }
+
         [Test] public void Clock_OneRealSecondIsOneMinute_AndActionsShiftClock()
         {
             var sim = new ShiftSimulation(TestData.LoadFresh());
