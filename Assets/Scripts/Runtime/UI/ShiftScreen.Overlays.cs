@@ -1,6 +1,7 @@
 using System.Linq;
 using Polka.Model;
 using Polka.Sim;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Polka.UI
@@ -50,6 +51,7 @@ namespace Polka.UI
             if (_overlay == null) return;
             _overlayKind = OverlayKind.None;
             _onRulePicked = null;
+            _focusSearchPending = false;
             Ui.Show(_overlay, false);
             _overlaySearch?.Blur();
         }
@@ -125,7 +127,22 @@ namespace Polka.UI
                 else Finish(d, rule, false);
             };
             FillRules();
-            _overlaySearch.Focus();
+            _focusSearchPending = true;
+        }
+
+        private bool _focusSearchPending;
+
+        /// <summary>
+        /// Фокус в поиск — только когда клавиша решения отпущена: иначе её цифра (4/5) печатается в поле
+        /// и фильтрует список, пряча нужный пункт.
+        /// </summary>
+        private void TickSearchFocus()
+        {
+            if (!_focusSearchPending) return;
+            var kb = Keyboard.current;
+            if (kb != null && kb.anyKey.isPressed) return;
+            _focusSearchPending = false;
+            _overlaySearch.schedule.Execute(() => { if (_overlayKind == OverlayKind.RulePicker) _overlaySearch.Focus(); });
         }
 
         private void AskExplain(string rule)
@@ -135,8 +152,8 @@ namespace Polka.UI
             OpenOverlay(OverlayKind.Choice, $"Отказать по пункту {rule}", r?.Text, false);
             bool hasExplain = cs != null && !cs.Explained;
             if (hasExplain)
-                _overlayList.Add(Ui.Btn("Объяснить правило — вежливо, смягчает отзыв (+1 мин)", "btn choice", () => { CloseOverlay(); Finish(Decision.Refuse, rule, true); }));
-            _overlayList.Add(Ui.Btn(cs != null && cs.Explained ? "Отказать (правило уже объяснено)" : "Просто отказать", "btn choice", () => { CloseOverlay(); Finish(Decision.Refuse, rule, false); }));
+                _overlayList.Add(Ui.Btn("Объяснить правило — клиент не снизит оценку (+1 мин)", "btn choice", () => { CloseOverlay(); Finish(Decision.Refuse, rule, true); }));
+            _overlayList.Add(Ui.Btn(cs != null && cs.Explained ? "Отказать (правило уже объяснено)" : "Просто отказать — минус звезда в отзыве", "btn choice", () => { CloseOverlay(); Finish(Decision.Refuse, rule, false); }));
         }
 
         private void Finish(Decision d, string rule, bool explain)

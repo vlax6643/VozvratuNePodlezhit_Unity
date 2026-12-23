@@ -42,6 +42,7 @@ namespace Polka.Rules
         public int Losses;                   // отрицательное число или 0
         public int MoneyDelta => Income + Losses;
         public int Review;                   // 1..5
+        public readonly List<string> ReviewNotes = new List<string>(); // за что клиент снял звёзды
         public bool Complaint;
         public readonly List<SkillEvent> SkillEvents = new List<SkillEvent>();
 
@@ -198,7 +199,12 @@ namespace Polka.Rules
             foreach (var item in cs.Items.Select(i => _db.Item(i.ItemId)))
             {
                 if (item.Category == "electronics" && (!cs.Weighed || !cs.SerialCompared))
-                { missing = "технику не взвесили или не сверили серийник (6.1)"; return false; }
+                {
+                    missing = cs.Weighed ? "не сверили серийник (6.1)"
+                        : cs.SerialCompared ? "не взвесили технику (6.1)"
+                        : "не взвесили технику и не сверили серийник (6.1)";
+                    return false;
+                }
                 if (item.Category == "clothes" && !cs.LoupeUsed)
                 { missing = "бирки не осмотрены лупой (3.2)"; return false; }
             }
@@ -338,13 +344,15 @@ namespace Polka.Rules
         private void ApplyReview(CaseResult r, CaseState cs, Decision decision, Expectation exp)
         {
             int review = 5;
-            if (cs.WaitedOverHalf) review -= 1;
+            if (cs.WaitedOverHalf) { review -= 1; r.ReviewNotes.Add("долгое ожидание"); }
             bool justifiedRefusal = decision == Decision.Refuse && exp.Decision == Decision.Refuse;
-            if (justifiedRefusal) review -= cs.Explained ? 1 : 2;
+            // Вежливый обоснованный отказ — правильная работа, рейтинг за неё не страдает
+            if (justifiedRefusal && !cs.Explained) { review -= 1; r.ReviewNotes.Add("отказ без объяснения"); }
             foreach (var m in r.Mistakes)
             {
                 var def = _db.Mistake(m.Code);
                 review += def.RatingDelta;
+                if (def.RatingDelta < 0) r.ReviewNotes.Add(def.Title.ToLowerInvariant());
                 if (def.Complaint) r.Complaint = true;
             }
             r.Review = System.Math.Max(1, System.Math.Min(5, review));
@@ -407,6 +415,7 @@ namespace Polka.Rules
             });
             r.Losses = def.MoneyFor(0);
             r.Review = 1;
+            r.ReviewNotes.Add("не обслужили");
             r.SkillEvents.Add(new SkillEvent(Skill.Speed, 0, "клиент ушёл из очереди"));
             return r;
         }

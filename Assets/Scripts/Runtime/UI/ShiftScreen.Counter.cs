@@ -498,7 +498,7 @@ namespace Polka.UI
             }
             if (_farewellCase != null)
             {
-                speaker = _farewellSpeaker; text = _farewellText;
+                speaker = cs != null && cs != _farewellCase ? _farewellSpeaker + " · уходит" : _farewellSpeaker; text = _farewellText;
                 return;
             }
             if (cs != null && !_sim.InFitting(cs))

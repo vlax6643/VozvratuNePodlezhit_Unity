@@ -179,7 +179,24 @@ namespace Polka.Tests
             Assert.AreEqual(1f, r.Correctness);
             Assert.IsEmpty(r.Mistakes);
             Assert.AreEqual(20, r.MoneyDelta);
+            Assert.AreEqual(5, r.Review);
+            Assert.IsEmpty(r.ReviewNotes);
+        }
+
+        [Test] public void Nina_Refuse41_WithoutExplanation_CostsOneStar()
+        {
+            var r = _ev.Evaluate(NewCase("nina"), Decision.Refuse, "4.1");
             Assert.AreEqual(4, r.Review);
+            CollectionAssert.AreEqual(new[] { "отказ без объяснения" }, r.ReviewNotes);
+        }
+
+        [Test] public void Master_WeighedOnly_CommentNamesOnlyMissingSerial()
+        {
+            var cs = NewCase("master");
+            cs.Items[0].Scanned = true;
+            cs.Weighed = true;
+            Assert.IsFalse(_ev.RequiredChecksDone(cs, out var missing));
+            Assert.AreEqual("не сверили серийник (6.1)", missing);
         }
 
         [Test] public void Nina_AcceptReturn_IsNonReturnAccepted()
@@ -331,6 +348,7 @@ namespace Polka.Tests
             cs.WaitedSec = cs.PatienceTotal * 0.6f;
             var r = _ev.Evaluate(cs, Decision.Give, null);
             Assert.AreEqual(4, r.Review);
+            CollectionAssert.AreEqual(new[] { "долгое ожидание" }, r.ReviewNotes);
             Assert.IsTrue(r.SkillEvents.Any(e => e.Skill == Skill.Speed && e.Correct == 0));
         }
 

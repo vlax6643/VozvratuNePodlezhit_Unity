@@ -64,6 +64,7 @@ namespace Polka.UI
             BuildCounter();
             BuildWarehouse();
             BuildOverlays();
+            BuildReview();
         }
 
         public ShiftSimulation Sim => _sim;
@@ -74,8 +75,9 @@ namespace Polka.UI
         {
             _sim = _session.NewShift();
             _runners.Clear(); _pendingNodes.Clear(); _emotion.Clear(); _log.Clear();
-            _farewellCase = null; _endTimer = -1f;
+            _farewellCase = null; _scannerCase = null; _endTimer = -1f;
             Ui.Show(_fade, false);
+            Ui.Show(_review, false);
             Ui.Show(_counter, true);
             Ui.Show(_warehouse, false);
             CloseOverlay();
@@ -85,6 +87,7 @@ namespace Polka.UI
             _sim.CaseOpened += cs =>
             {
                 _emotion[cs] = "neutral";
+                _farewellCase = null; // прощание прошлого клиента не накладываем на нового
                 Log(cs, $"Дело открыто: {cs.Client.Name}, {(cs.Client.Kind == CaseKind.Pickup ? $"выдача, ячейка {cs.Client.Cell}" : "возврат")}");
                 _selectedItem = cs.Items[0].ItemId;
             };
@@ -122,7 +125,9 @@ namespace Polka.UI
             if (_skipping && (_sim.Queue.Count > 0 || _sim.Active != null || _sim.Ended)) _skipping = false;
             _sim.Tick(dt * (_skipping ? SkipSpeed : _speed));
             HandleHotkeys();
+            TickSearchFocus();
             if (_noticeTimer > 0) { _noticeTimer -= dt; if (_noticeTimer <= 0) Ui.Show(_notice, false); }
+            if (_reviewTimer > 0) { _reviewTimer -= dt; if (_reviewTimer <= 0) Ui.Show(_review, false); }
             if (_farewellTimer > 0) { _farewellTimer -= dt; if (_farewellTimer <= 0) _farewellCase = null; }
             TickCounter(dt);
             RefreshHud();
@@ -162,7 +167,7 @@ namespace Polka.UI
             _ratingGoal.EnableInClassList("hud-chip__goal--good", ratingOk);
             _queue.text = $"Очередь: {_sim.Queue.Count}";
 
-            int hash = _sim.OpenCases.Aggregate(17, (h, c) => h * 31 + c.GetHashCode()) * 7 + (_sim.Active?.GetHashCode() ?? 0);
+            int hash = _sim.OpenCases.Aggregate(17, (h, c) => (h * 31 + c.GetHashCode()) * 2 + (_sim.InFitting(c) ? 1 : 0)) * 7 + (_sim.Active?.GetHashCode() ?? 0);
             if (hash != _lastTabsHash) { _lastTabsHash = hash; RefreshTabs(); RefreshCounter(); RefreshWarehouse(); }
             foreach (var kv in _tabFills)
             {
@@ -256,9 +261,37 @@ namespace Polka.UI
             p.schedule.Execute(() => p.RemoveFromHierarchy()).StartingIn(3200);
         }
 
+        private VisualElement _review;
+        private Label _reviewStars, _reviewText;
+        private float _reviewTimer;
+
+        private void BuildReview()
+        {
+            _review = Ui.El("review card hidden");
+            _review.pickingMode = PickingMode.Ignore;
+            _review.Add(_reviewStars = Ui.Text("", "review__stars"));
+            _review.Add(_reviewText = Ui.Text("", "review__text"));
+            _fade.parent.Insert(_fade.parent.IndexOf(_fade), _review);
+        }
+
+        /// <summary>Отзыв клиента после закрытия дела: сколько звёзд и за что сняты — отсюда складывается рейтинг.</summary>
+        private void ShowReview(CaseResult r)
+        {
+            _reviewStars.text = $"★ {r.Review} из 5";
+            _reviewStars.EnableInClassList("ok-text", r.Review >= 5);
+            _reviewStars.EnableInClassList("error-text", r.Review <= 3);
+            _reviewText.text = $"{r.Case.Client.Name}: {ReviewReason(r)}";
+            _reviewTimer = 6f;
+            Ui.Show(_review, true);
+        }
+
+        internal static string ReviewReason(CaseResult r) =>
+            r.ReviewNotes.Count == 0 ? "всё хорошо" : string.Join(", ", r.ReviewNotes);
+
         private void OnCaseClosed(CaseResult r)
         {
             var cs = r.Case;
+            ShowReview(r);
             if (r.Mistakes.Count == 0 && r.Decision != Decision.None) _audio.Play(AudioSignals.Sound.Ok);
             else if (r.Mistakes.Count > 0) _audio.Play(AudioSignals.Sound.Error);
             _runners.Remove(cs);
@@ -347,6 +380,9 @@ namespace Polka.UI
         {
             if (runner.CurrentLine != null)
                 Log(cs, (runner.CurrentLine.Speaker == "Вы" ? "Вы: " : "«") + runner.CurrentLine.Text + (runner.CurrentLine.Speaker == "Вы" ? "" : "»"));
+            // ушёл в примерочную — поторопить у стойки уже некому, терпение на паузе
+            if (_sim.InFitting(cs) && _pendingNodes.TryGetValue(cs, out var waiting) && waiting.Count > 0)
+                _pendingNodes[cs] = new Queue<string>(waiting.Where(n => !n.EndsWith("_Pressure")));
             if (!runner.IsRunning && _pendingNodes.TryGetValue(cs, out var q) && q.Count > 0)
             {
                 runner.Start(q.Dequeue());

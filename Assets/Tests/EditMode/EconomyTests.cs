@@ -41,9 +41,17 @@ namespace Polka.Tests
 
         [Test] public void PerfectShift_MeetsGoals()
         {
+            var rating = CorrectShift(out var eco, cs => { });
+            Assert.AreEqual(40 * 3 + 20 * 5, eco.Money);
+            Assert.That(rating.Rating, Is.GreaterThanOrEqualTo(TestData.Db.Shift.Goals.Rating));
+        }
+
+        /// <summary>Смена, где все восемь решений верны; prepare настраивает дело перед решением.</summary>
+        private static RatingService CorrectShift(out EconomyService economy, System.Action<CaseState> prepare)
+        {
             var db = TestData.Db;
             var ev = new DecisionEvaluator(db);
-            var eco = new EconomyService();
+            var eco = economy = new EconomyService();
             var rating = new RatingService(db.Shift.RatingHistory);
             var (olga, kirill, marina, nina, denis, artem, valentina, master) =
                 (C("olga"), C("kirill"), C("marina"), C("nina"), C("denis"), C("artem"), C("valentina"), C("master"));
@@ -54,7 +62,7 @@ namespace Polka.Tests
             nina.Explained = true;
             valentina.Get("I08").Scanned = true;
 
-            void Do(CaseState cs, Decision d, string rule) { var r = ev.Evaluate(cs, d, rule); Assert.IsEmpty(r.Mistakes, cs.Client.Id); eco.Apply(r); rating.Apply(r); }
+            void Do(CaseState cs, Decision d, string rule) { prepare(cs); var r = ev.Evaluate(cs, d, rule); Assert.IsEmpty(r.Mistakes, cs.Client.Id); eco.Apply(r); rating.Apply(r); }
             Do(olga, Decision.Give, null);
             Do(kirill, Decision.PartialRefusal, null);
             Do(marina, Decision.DefectReturn, "5.1");
@@ -64,8 +72,19 @@ namespace Polka.Tests
             Do(valentina, Decision.AcceptReturn, null);
             Do(master, Decision.Refuse, "6.1");
 
-            Assert.AreEqual(40 * 3 + 20 * 5, eco.Money);
-            Assert.That(rating.Rating, Is.GreaterThanOrEqualTo(db.Shift.Goals.Rating));
+            return rating;
+        }
+
+        [Test] public void SlowButCorrectShift_WithExplainedRefusals_MeetsRatingGoal()
+        {
+            // Все решения верны, отказы объяснены, но пятеро из восьми прождали больше половины терпения
+            var slow = new[] { "kirill", "marina", "denis", "artem", "master" };
+            var rating = CorrectShift(out _, cs =>
+            {
+                cs.Explained = true;
+                if (System.Array.IndexOf(slow, cs.Client.Id) >= 0) cs.WaitedSec = cs.PatienceTotal * 0.6f;
+            });
+            Assert.That(rating.Rating, Is.GreaterThanOrEqualTo(TestData.Db.Shift.Goals.Rating));
         }
 
         private static CaseState C(string id)

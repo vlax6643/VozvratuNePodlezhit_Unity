@@ -304,3 +304,8 @@
 .mentor__name { font-size: 16px; color: var(--text); -unity-font-definition: resource("Fonts/Rubik-Bold"); }
 .mentor__sub { font-size: 12px; color: var(--text-2); }
 .mentor__text { margin-top: 10px; font-size: 16px; color: var(--text); white-space: normal; }
+
+/* ---------- отзыв клиента: под подсказкой наставницы ---------- */
+.review { position: absolute; left: 196px; top: 336px; width: 260px; padding: 12px 14px; border-color: var(--accent); }
+.review__stars { font-size: 22px; -unity-font-definition: resource("Fonts/Rubik-Bold"); }
+.review__text { font-size: 17px; white-space: normal; }

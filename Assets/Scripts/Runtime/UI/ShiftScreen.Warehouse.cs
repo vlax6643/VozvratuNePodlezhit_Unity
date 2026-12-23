@@ -11,6 +11,7 @@ namespace Polka.UI
         private VisualElement _whItems, _rack, _cellBags, _camWarehouse;
         private Label _whCase, _whTotal, _cellNumber, _cellHint, _scannerStatus;
         private string _errorBag;
+        private CaseState _scannerCase;
 
         private void BuildWarehouse()
         {
@@ -32,6 +33,15 @@ namespace Polka.UI
         {
             if (_sim == null) return;
             var cs = _sim.Active;
+            if (cs != _scannerCase)
+            {
+                // новый клиент — прошлый «Бип» к нему не относится
+                _scannerCase = cs;
+                _errorBag = null;
+                _scannerStatus.text = "";
+                _scannerStatus.RemoveFromClassList("ok-text");
+                _scannerStatus.RemoveFromClassList("error-text");
+            }
             _whItems.Clear();
             _rack.Clear();
             _cellBags.Clear();

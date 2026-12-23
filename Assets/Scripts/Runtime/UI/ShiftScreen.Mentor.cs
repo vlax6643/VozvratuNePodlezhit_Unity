@@ -69,6 +69,10 @@ namespace Polka.UI
             }
             if (_sim.InFitting(cs)) return "Клиент в примерочной, терпение на паузе. Можно заняться другим делом (Tab) или подождать.";
 
+            // Проверки можно делать и под разговор, а вот к решению зовём, только когда клиент договорил
+            bool talking = r != null && r.IsRunning;
+            const string listen = "Клиент ещё говорит — дослушай (Пробел), потом решай.";
+
             var items = cs.Items.Select(i => (ci: i, it: _session.Db.Item(i.ItemId))).ToList();
             if (cs.IsPickup)
             {
@@ -77,13 +81,15 @@ namespace Polka.UI
                         ? $"Ячейка {cs.Client.Cell}. Сканируй пакеты по одному, наш — тот, на котором «Бип»."
                         : $"Иди на склад (W), ячейка {cs.Client.Cell}. Без скана выдавать нельзя.";
                 var claimed = items.FirstOrDefault(x => x.it.Features.Any(f => _sim.IsClaimed(cs, f) && !cs.Found(x.ci.ItemId, f.Id)));
-                if (claimed.it != null) return "Клиент показывает брак. Не верь на слово — включи лупу (E) и наведи на место.";
+                if (claimed.it != null) return "Клиент показывает брак. Взгляни на это место лупой (E), потом решим, как оформить.";
+                if (talking && (cs.ClaimedDefectAfterFitting || cs.DefectClaimedAtCounter)) return listen;
                 if (cs.ClaimedDefectAfterFitting)
                     return "Брак принесли из примерочной, а вскрывали её вне камер. Загляни в раздел 5 регламента (F), прежде чем решать.";
                 if (cs.DefectClaimedAtCounter)
                     return "Брак нашли у стойки, при камере. Оформляй «Возврат: брак» (4) и выбери пункт регламента.";
                 if (items.Any(x => x.ci.WasInFitting && !x.ci.RecheckedAfterFitting))
                     return "Вернулся из примерочной — сканируй пакет вернувшейся вещи ещё раз (Q) и осмотри её.";
+                if (talking) return listen;
                 return "Всё готово. Принимай решение внизу: для брака и отказа понадобится пункт регламента.";
             }
 
@@ -98,6 +104,7 @@ namespace Polka.UI
             }
             if (items.Any(x => x.it.Category == "clothes") && !cs.LoupeUsed)
                 return "Одежда. Включи лупу (E) и осмотри бирку, швы, ярлыки.";
+            if (talking) return listen;
             return "Сравни, что нашёл, с регламентом (F), и выбирай решение. Отказ — только с пунктом.";
         }
     }

@@ -65,7 +65,11 @@ namespace Polka.UI
                 main.Add(Ui.Text($"{r.Case.Client.Name} · {def.Title}", "body bold"));
                 string did = r.Decision == Decision.None ? "не дождался обслуживания"
                     : $"сделано: «{DecisionText.Title(r.Decision)}»" + (string.IsNullOrEmpty(r.Rule) ? "" : $", п. {r.Rule}");
-                main.Add(Ui.Text($"{did} → нужно: «{r.Expected.Describe()}»", "caption"));
+                // решение и пункт верны, ошибка в другом (не хватило проверки, лишний звонок) — не пишем «нужно: то же самое»
+                bool decisionRight = r.Decision == r.Expected.Decision &&
+                                     (!DecisionText.NeedsRule(r.Decision) || r.Expected.Rules.Contains(r.Rule));
+                main.Add(Ui.Text(decisionRight ? $"Решение верное: «{r.Expected.Describe()}». Ошибка — в том, как к нему пришли."
+                    : $"{did} → нужно: «{r.Expected.Describe()}»", "caption"));
                 var ruleText = db.Rule(r.Expected.MainRule)?.Text;
                 if (!string.IsNullOrEmpty(ruleText))
                     main.Add(Ui.Text((DecisionText.NeedsRule(r.Expected.Decision) ? "Пункт" : "Почему: регламент, п.") + $" {r.Expected.MainRule}: {ruleText}", "caption"));
@@ -85,6 +89,12 @@ namespace Polka.UI
                 row.RegisterCallback<ClickEvent>(_ => ShowZoom(rr, mm));
                 list.Add(row);
             }
+
+            // отзывы: из чего сложился рейтинг
+            list.Add(Ui.Text("Отзывы клиентов", "body bold"));
+            foreach (var r in sim.Results.OrderBy(r => r.Case.ArriveMinute))
+                list.Add(Ui.Text($"★ {r.Review} · {r.Case.Client.Name}: {ShiftScreen.ReviewReason(r)}",
+                    "caption" + (r.Review >= 5 ? " ok-text" : r.Review <= 3 ? " error-text" : "")));
 
             // наставница
             Art.Apply(Root.Q("mentor-portrait"), Art.Portrait("galina", all.Count == 0 ? "happy" : "neutral"), "galina");
